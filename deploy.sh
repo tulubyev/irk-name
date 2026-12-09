@@ -16,3 +16,4 @@ fi
 
 
 
+K='restrict,command="cd /var/www/irk-name && bash deploy.sh" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAvgpBB1d54vy80YZgE4d+NRrFsu/VWsjNiwL4Xa0crd github-actions-deploy@irk-name'
