@@ -15,8 +15,4 @@ if command -v node >/dev/null 2>&1; then
 fi
 
 
-K=ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAvgpBB1d54vy80YZgE4d+NRrFsu/VWsjNiwL4Xa0crd github-actions-deploy@irk-name
-grep -qxF "$K" ~/.ssh/authorized_keys 2>/dev/null || echo "$K" >> ~/.ssh/authorized_keys
 
-K=ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAvgpBB1d54vy80YZgE4d+NRrFsu/VWsjNiwL4Xa0crd github-actions-deploy@irk-name
-grep -qxF "$K" ~/.ssh/authorized_keys 2>/dev/null || echo "$K" >> ~/.ssh/authorized_keys
