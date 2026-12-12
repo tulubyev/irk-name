@@ -1,0 +1,62 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getPersons, SITE, type Person } from '../../lib/persons';
+import { plural, breadcrumbLd } from '../../lib/seo';
+import { findAnniversaries } from '../../../scripts/anniversaries.mjs';
+const persons = await getPersons();
+const byId = new Map(persons.map(p => [p.id, p]));
+const currentYear = Number(new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Asia/Irkutsk' }).format(new Date()));
+const inputs = persons.map(p => ({
+  slug: p.id, name: p.data.name, birthYear: p.data.birthYear, deathYear: p.data.deathYear,
+  archived: p.data.archived, approx: p.data.datesApproximate, status: p.data.status,
+}));
+type Event = { person: { slug: string }; kind: 'birth' | 'death'; years: number; level: number };
+const years = [currentYear, currentYear + 1].map(year => ({
+  year,
+  events: (findAnniversaries(inputs, year) as Event[]).map(event => ({ ...event, person: byId.get(event.person.slug) as Person })),
+}));
+const title = 'Юбилейные даты';
+const description = `Юбилеи ${currentYear} и ${currentYear + 1} годов: круглые даты рождения и памяти людей, связанных с Иркутском и Иркутской областью.`;
+const jsonLd = breadcrumbLd([{ name: 'Все имена', url: `${SITE}/` }, { name: title, url: `${SITE}/yubilei/` }]);
+---
+<Base title={title} description={description} jsonLd={jsonLd}>
+  <nav class="breadcrumbs"><a href="/">Все имена</a> › {title}</nav>
+  <h1>{title}</h1>
+  <p class="intro">Круглые даты рождения и памяти иркутян в {currentYear} и {currentYear + 1} годах. Повод вспомнить человека, прочитать его биографию и обратиться к источникам.</p>
+  <p class="date-note">Подборка рассчитана по годам из справочника. День и месяц здесь не указаны: перед подготовкой мероприятия или публикации уточните точную дату по источникам в карточке. Приблизительные годы отмечены отдельно.</p>
+  <nav aria-label="Выбрать год">
+    <ul class="chips">{years.map(({ year }) => <li><a class="chip" href={`#year-${year}`}>{year}</a></li>)}</ul>
+  </nav>
+  {years.map(({ year, events }) => (
+    <section id={`year-${year}`} class="anniversary-year">
+      <h2>{year} год</h2>
+      <p class="year-count">{events.length} {plural(events.length, ['юбилейная дата', 'юбилейные даты', 'юбилейных дат'])}. Сначала — юбилеи, кратные 50 годам, затем 25 и 10 годам.</p>
+      {events.length === 0 ? <p>В справочнике пока нет юбилейных дат на этот год.</p> : (
+        <ul class="anniversary-list">
+          {events.map(({ person, kind, years: count }) => (
+            <li class="anniversary-item">
+              <div class="anniversary-date">{count} {plural(count, ['год', 'года', 'лет'])} {kind === 'birth' ? 'со дня рождения' : 'со дня смерти'}</div>
+              <h3><a href={`/persona/${person.id}/`}>{person.data.name}</a></h3>
+              <p>{person.data.summary}</p>
+              {(person.data.datesApproximate || person.data.status !== 'verified') && <p class="date-status">
+                {person.data.datesApproximate && <span>Годы приблизительные.</span>}
+                {person.data.status !== 'verified' && <span>Сведения требуют проверки по источникам.</span>}
+              </p>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  ))}
+</Base>
+<style>
+  .intro, .date-note { max-width: 46rem; }
+  .date-note, .year-count, .date-status { color: var(--muted); font-size: .9rem; }
+  .anniversary-year { scroll-margin-top: 1rem; margin-block: 2rem 3rem; }
+  .anniversary-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1.5rem 2rem; }
+  .anniversary-item { border-top: 1px solid var(--border); padding-top: 1rem; }
+  .anniversary-date { color: var(--accent); font-weight: 600; }
+  .anniversary-item h3 { margin: .25rem 0 .5rem; }
+  .anniversary-item p { margin: .5rem 0; }
+  .date-status span + span { margin-left: .3rem; }
+</style>

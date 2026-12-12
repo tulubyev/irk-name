@@ -91,7 +91,10 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
           <Babr />
           <span class="logo-text"><span class="logo-name">Иркутяне</span><span class="logo-tag">Знаменитые имена нашей земли</span></span>
         </a>
-        <a class="suggest" href="/predlozhit/">Предложить<span class="long"> персону</span></a>
+        <nav class="header-actions" aria-label="Разделы сайта">
+          <a href="/yubilei/" aria-current={Astro.url.pathname === '/yubilei/' ? 'page' : undefined}>Юбилей</a>
+          <a class="suggest" href="/predlozhit/">Предложить<span class="long"> персону</span></a>
+        </nav>
         <button class="theme" id="theme-toggle" type="button" aria-label="Переключить тему"><span class="long">Тема</span><span class="short" aria-hidden="true">◐</span></button>
       </div>
     </header>
