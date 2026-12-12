@@ -80,12 +80,12 @@ export class TwoFactor {
     if (state.secretId !== this.secretId) { state.secretId = this.secretId; state.lastStep = -1; }
     return state;
   }
-  verifyAndConsume(input: string, now = Date.now()): Promise<boolean> {
+  verifyAndConsume(input: string, now?: number): Promise<boolean> {
     const operation = this.queue.then(() => this.consume(input, now));
     this.queue = operation.then(() => {}, () => {});
     return operation;
   }
-  private async consume(input: string, now: number): Promise<boolean> {
+  private async consume(input: string, now?: number): Promise<boolean> {
     if (typeof input !== 'string' || input.length > 80) return false;
     const code = input.trim();
     if (!/^\d{6}$/.test(code) && !/^[a-f0-9]{32}$/.test(normalizedRecovery(code))) return false;
@@ -104,7 +104,7 @@ export class TwoFactor {
       const state = await this.readState();
       let accepted = false;
       if (/^\d{6}$/.test(code)) {
-        const step = Math.floor(now / 30000);
+        const step = Math.floor((now ?? Date.now()) / 30000);
         for (const candidate of [step, step - 1, step + 1]) {
           if (candidate >= 0 && candidate > state.lastStep && equal(codeAt(this.key, candidate, 6), code)) {
             state.lastStep = candidate; accepted = true; break;

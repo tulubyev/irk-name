@@ -73,3 +73,15 @@ test('configuration rejects an invalid enable flag and missing required settings
   assert.equal(configured.required, true);
   assert.equal(configured.stateFile, '/tmp/test-auth/2fa-state.json');
 });
+
+test('queued verification uses current time rather than request arrival time', async () => {
+  await fixture(async f => {
+    const original = Date.now;
+    try {
+      Date.now = () => time;
+      const pending = f.verifyAndConsume(generateTotp(secret, time));
+      Date.now = () => time + 120000;
+      assert.equal(await pending, false);
+    } finally { Date.now = original; }
+  });
+});
