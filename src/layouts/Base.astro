@@ -6,6 +6,7 @@ import '../styles/global.css';
 import { SITE } from '../lib/persons';
 import { COPYRIGHT_YEARS } from '../lib/operator';
 import Babr from '../components/Babr.astro';
+import { serializeJsonLd } from '../lib/structured-data';
 import { BRAND, VERIFICATION, METRIKA_ID } from '../lib/seo';
 
 interface Props {
@@ -72,7 +73,7 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     <meta name="twitter:title" content={fullTitle} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
-    {jsonLdBlocks.map((b) => <script type="application/ld+json" set:html={JSON.stringify(b)} />)}
+    {jsonLdBlocks.map((b) => <script type="application/ld+json" set:html={serializeJsonLd(b)} />)}
     {METRIKA_ID && <script is:inline set:html={metrikaScript} />}
     <script is:inline>
       (function () {

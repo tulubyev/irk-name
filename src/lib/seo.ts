@@ -8,8 +8,8 @@ export const BRAND = 'Иркутяне';
 
 // Коды подтверждения владения сайтом в вебмастерских (публичные метатеги). Заполняются после регистрации сайта.
 export const VERIFICATION = {
-  yandex: '', // Яндекс Вебмастер: <meta name="yandex-verification">
-  google: '', // Google Search Console: <meta name="google-site-verification">
+  yandex: import.meta.env.PUBLIC_YANDEX_VERIFICATION ?? '', // Яндекс Вебмастер: <meta name="yandex-verification">
+  google: import.meta.env.PUBLIC_GOOGLE_SITE_VERIFICATION ?? '', // Google Search Console: <meta name="google-site-verification">
 };
 
 // Номер счётчика Яндекс.Метрики (metrica.yandex.ru). Пусто — счётчик, уведомление о cookie и разделы о счётчике в политиках не выводятся.
@@ -163,23 +163,21 @@ export function profileLd(person: Person, url: string, title: string) {
     : undefined;
   return {
     '@context': ctx,
-    '@type': 'ProfilePage',
-    '@id': `${url}#profile`,
+    '@type': 'WebPage',
+    '@id': `${url}#webpage`,
     url,
     name: title,
     inLanguage: 'ru',
     isPartOf: { '@id': `${SITE}/#website` },
+    citation: d.sources.map(s => ({ '@type': 'CreativeWork', name: s.title, url: s.url })),
     mainEntity: {
       '@type': 'Person',
       '@id': `${url}#person`,
       name: d.name,
       url,
       description: d.summary,
-      ...(d.birthYear ? { birthDate: String(d.birthYear) } : {}),
-      ...(d.deathYear ? { deathDate: String(d.deathYear) } : {}),
       ...(image ? { image } : {}),
       knowsAbout: d.spheres.map((s) => SPHERES[s]),
-      sameAs: d.sources.map((s) => s.url),
     },
   };
 }

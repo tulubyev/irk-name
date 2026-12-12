@@ -44,11 +44,14 @@ ${opts.authed ? html`<a href="/admin/predlozheniya">Предложения</a><a
 </header><main>${body}</main></body></html>`;
 }
 
-export function loginPage(error?: string): H {
+export function loginPage(error?: string, requireSecondFactor = false): H {
   return page('Вход', html`<h1>Вход</h1>
 ${error ? html`<p class="msg err">${error}</p>` : ''}
 <form method="post" action="/admin/login" style="max-width:22rem">
 <label for="password">Пароль</label><input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+${requireSecondFactor ? html`<label for="code">Код из приложения или резервный код</label>
+<input id="code" name="code" type="text" autocomplete="one-time-code" maxlength="80" spellcheck="false" required>
+<p class="hint">Введите шестизначный код из приложения-аутентификатора. Если телефон недоступен, используйте один из резервных кодов.</p>` : ''}
 <p><button class="primary">Войти</button></p></form>`);
 }
 

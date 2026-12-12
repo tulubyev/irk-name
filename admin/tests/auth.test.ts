@@ -1,0 +1,61 @@
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { scryptSync } from 'node:crypto';
+import { generateTotp, recoveryHash } from '../src/two-factor';
+const dir = await mkdtemp(join(tmpdir(), 'irk-auth-'));
+after(() => rm(dir, { recursive: true, force: true }));
+const password = 'integration-test-password';
+const salt = Buffer.from('integration-salt');
+process.env.ADMIN_PASSWORD_HASH = `scrypt:16384:8:1:${salt.toString('base64')}:${scryptSync(password, salt, 64).toString('base64')}`;
+process.env.ADMIN_SESSION_SECRET = 'x'.repeat(64);
+process.env.ADMIN_STORE = 'fs';
+process.env.ADMIN_FS_ROOT = dir;
+process.env.ADMIN_MEDIA_STORE = 'off';
+process.env.ADMIN_2FA_REQUIRED = 'true';
+process.env.ADMIN_TOTP_SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+process.env.ADMIN_RECOVERY_HASHES = recoveryHash('01234567-89abcdef-01234567-89abcdef');
+process.env.ADMIN_AUTH_DIR = join(dir, 'auth');
+const { app } = await import('../src/app');
+const { createSession, verifySession } = await import('../src/auth');
+const { config } = await import('../src/config');
+const login = (values: Record<string, string>, ip = '127.0.0.1', origin = 'https://irk.name') => app.request('https://irk.name/admin/login', {
+  method: 'POST', headers: { origin, 'x-forwarded-for': ip }, body: new URLSearchParams(values),
+});
+test('login form requires a second factor; anonymous admin access redirects', async () => {
+  const response = await app.request('https://irk.name/admin/login');
+  assert.match(await response.text(), /name="code"/);
+  assert.equal((await app.request('https://irk.name/admin/new')).status, 302);
+  const missing = await login({ password }, '127.0.0.2');
+  assert.equal(missing.status, 401);
+  assert.equal(missing.headers.get('set-cookie'), null);
+});
+test('password and fresh OTP create a session, but OTP replay does not', async () => {
+  const code = generateTotp(process.env.ADMIN_TOTP_SECRET!);
+  const response = await login({ password, code }, '127.0.0.3');
+  assert.equal(response.status, 302);
+  const cookie = response.headers.get('set-cookie')!;
+  assert.match(cookie, /HttpOnly/); assert.match(cookie, /Secure/); assert.match(cookie, /SameSite=Strict/);
+  assert.equal((await app.request('https://irk.name/admin/new', { headers: { cookie: cookie.split(';')[0] } })).status, 200);
+  assert.equal((await login({ password, code }, '127.0.0.4')).status, 401);
+});
+test('recovery requires password, is single use, and CSRF is rejected', async () => {
+  const code = '01234567-89abcdef-01234567-89abcdef';
+  assert.equal((await login({ password: 'wrong', code }, '127.0.0.5')).status, 401);
+  assert.equal((await login({ password, code }, '127.0.0.5', 'https://other.invalid')).status, 403);
+  assert.equal((await login({ password, code }, '127.0.0.5')).status, 302);
+  assert.equal((await login({ password, code }, '127.0.0.6')).status, 401);
+});
+test('five failed attempts lock both authentication factors', async () => {
+  for (let i = 0; i < 5; i++) assert.equal((await login({ password, code: 'bad' }, '127.0.0.7')).status, 401);
+  assert.equal((await login({ password, code: generateTotp(process.env.ADMIN_TOTP_SECRET!) }, '127.0.0.7')).status, 429);
+});
+test('rotating or disabling the second factor revokes sessions', () => {
+  const token = createSession(); assert.equal(verifySession(token), true);
+  config.twoFactor.secret += 'A'; assert.equal(verifySession(token), false); config.twoFactor.secret = process.env.ADMIN_TOTP_SECRET!;
+  config.twoFactor.required = false; assert.equal(verifySession(token), false); config.twoFactor.required = true;
+  assert.equal(verifySession(token + 'x'), false);
+  assert.equal(verifySession(token + '.extra'), false);
+});

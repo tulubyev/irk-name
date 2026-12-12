@@ -30,4 +30,4 @@
 
 `npm ci`, `npm run check`, `npm test`, `npm run build`.
 
-Прод: [docs/HOSTING-RU.md](docs/HOSTING-RU.md). Сайт, админка, форма и медиа — Docker + Traefik. Автодеплой после обновления `main`. `.env`, `media/` и серверный `compose.media.yaml` сохранять; загрузка фото админкой пока требует прежнего S3.
+Прод: [docs/HOSTING-RU.md](docs/HOSTING-RU.md). Сайт, админка, форма и медиа — Docker + Traefik. Deploy приостановлен после инцидента; PR #74 с ротацией ключа ещё не слит. Не включать без подтверждения целостности VPS. `.env`, `media/` и серверный `compose.media.yaml` сохранять; фото загружаются в FirstVDS S3 (ADMIN_MEDIA_STORE=s3), локальные копии сохранены. 2FA — docs/ADMIN-2FA.md.

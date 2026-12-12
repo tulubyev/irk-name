@@ -1,7 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { getPersons, SITE, type Person } from '../../lib/persons';
-import { plural, breadcrumbLd } from '../../lib/seo';
+import { plural, breadcrumbLd, collectionLd } from '../../lib/seo';
 import { findAnniversaries } from '../../../scripts/anniversaries.mjs';
 const persons = await getPersons();
 const byId = new Map(persons.map(p => [p.id, p]));
@@ -17,7 +17,7 @@ const years = [currentYear, currentYear + 1].map(year => ({
 }));
 const title = 'Юбилейные даты';
 const description = `Юбилеи ${currentYear} и ${currentYear + 1} годов: круглые даты рождения и памяти людей, связанных с Иркутском и Иркутской областью.`;
-const jsonLd = breadcrumbLd([{ name: 'Все имена', url: `${SITE}/` }, { name: title, url: `${SITE}/yubilei/` }]);
+const jsonLd = [collectionLd({ name: title, url: `${SITE}/yubilei/`, description, persons: [...new Map(years.flatMap(y => y.events.map(e => [e.person.id, e.person] as const))).values()] }), breadcrumbLd([{ name: 'Все имена', url: `${SITE}/` }, { name: title, url: `${SITE}/yubilei/` }])];
 ---
 <Base title={title} description={description} jsonLd={jsonLd}>
   <nav class="breadcrumbs"><a href="/">Все имена</a> › {title}</nav>
