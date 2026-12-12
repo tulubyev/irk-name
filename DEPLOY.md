@@ -212,18 +212,14 @@ curl -fsS https://irk.name/admin/healthz
 
 Без автодеплоя правки из админки сохраняются в репозиторий, а на сайт попадают после `bash deploy.sh` на сервере. С автодеплоем это делает GitHub Actions (`.github/workflows/deploy.yml`) после каждого обновления `main`: сначала проверка и сборка, затем вход на сервер по SSH-ключу, который может выполнить только `deploy.sh` (так же устроен деплой forestwatch).
 
-1. На сервере создайте ключ и разрешите ему только деплой:
-   ```bash
-   ssh-keygen -t ed25519 -N '' -C 'github-actions-deploy@irk-name' -f ~/irk-name-deploy
-   echo "command=\"cd /var/www/irk-name && bash deploy.sh\",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding $(cat ~/irk-name-deploy.pub)" >> ~/.ssh/authorized_keys
-   ssh-keyscan -t ed25519 141.133.187.90
-   ```
-   Пользователь должен иметь право на `docker compose` (группа `docker`) и на `git` в `/var/www/irk-name`.
-2. В GitHub → репозиторий → Settings → Secrets and variables → Actions добавьте секреты:
-   `DEPLOY_SSH_KEY` (содержимое `~/irk-name-deploy`), `DEPLOY_HOST` (`141.133.187.90`), `DEPLOY_USER` (пользователь на сервере), `DEPLOY_KNOWN_HOSTS` (вывод `ssh-keyscan`).
-3. Удалите приватный ключ с сервера: `rm ~/irk-name-deploy`.
+1. Создавайте закрытый ключ только на доверенном компьютере, не на VPS. Передавайте в GitHub Actions secret `DEPLOY_SSH_KEY`; на сервер — только `.pub`.
+2. В `authorized_keys` используйте `restrict,command="cd /var/www/irk-name && bash deploy.sh"` перед открытым ключом. Не меняйте ключ личного доступа при ротации.
+3. Сохраните `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_KNOWN_HOSTS`. Отпечаток host key сверяйте по доверенному каналу, не принимайте новый ключ автоматически через ssh-keyscan.
+4. Во время ротации приостановите workflow Deploy и сохраните резервную копию authorized_keys. Добавьте новый открытый ключ, затем запустите вручную режим **key-check**. Он использует `ssh -N`, не открывает канал выполнения команд и не запускает forced command.
+5. Только после успешной проверки удаляйте старый открытый ключ по точному отпечатку. Сначала сохраните свидетельства. Проверка обычным `ssh echo` опасна: сервер вместо echo выполнит deploy.sh.
+6. Возобновляйте автоматический деплой после проверки доступа GitHub и целостности сервера. Ротация ключа не устраняет последствия root-компрометации.
 
-Пока секреты не заданы, шаг деплоя в Actions просто пропускается. Отозвать доступ: удалить строку из `authorized_keys` и секрет `DEPLOY_SSH_KEY`.
+Закрытый ключ нельзя сохранять в репозитории или на VPS. Историческая инструкция создавать `~/irk-name-deploy` на сервере отменена; наличие старой копии проверьте без вывода её содержимого.
 
 ## Форма «Предложить персону» (`/api/suggest`)
 
