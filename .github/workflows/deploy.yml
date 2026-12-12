@@ -5,11 +5,54 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Проверка ключа без деплоя или полный деплой
+        type: choice
+        options: [key-check, deploy]
+        default: key-check
+permissions:
+  contents: read
 concurrency:
   group: deploy
   cancel-in-progress: false
 jobs:
+  key-check:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'key-check'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Проверка SSH без запуска команды на VPS
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${KEY:?Missing key}" "${KNOWN_HOSTS:?Missing known hosts}" "${HOST:?Missing host}" "${DEPLOY_USER:?Missing user}"
+          umask 077
+          check_dir=$(mktemp -d)
+          trap 'rm -rf "$check_dir"' EXIT
+          printf '%s\n' "$KEY" > "$check_dir/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$check_dir/known_hosts"
+          # -N не открывает session channel: forced command deploy.sh не вызывается.
+          result=0
+          timeout 20 ssh -N -T -v -i "$check_dir/key" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none \
+            -o PreferredAuthentications=publickey -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$check_dir/known_hosts" \
+            -o ForwardAgent=no -o ClearAllForwardings=yes \
+            -o ControlMaster=no -o ControlPath=none -o ConnectTimeout=10 \
+            "$DEPLOY_USER@$HOST" > "$check_dir/log" 2>&1 || result=$?
+          if grep -Eq 'Authenticated to .* using "publickey"|Authentication succeeded \(publickey\)' "$check_dir/log"; then
+            echo 'SSH publickey authentication confirmed; no remote command requested.'
+          else
+            echo "SSH authentication not confirmed (exit $result). Check key and pinned host key."
+            exit 1
+          fi
   build:
+    if: github.event_name != 'workflow_dispatch' || inputs.mode == 'deploy'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
