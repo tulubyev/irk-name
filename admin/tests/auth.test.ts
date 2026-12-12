@@ -59,3 +59,9 @@ test('rotating or disabling the second factor revokes sessions', () => {
   assert.equal(verifySession(token + 'x'), false);
   assert.equal(verifySession(token + '.extra'), false);
 });
+
+test('concurrent attempts cannot bypass the per-IP login limit', async () => {
+  const responses = await Promise.all(Array.from({ length: 8 }, () => login({ password, code: 'bad' }, '127.0.0.8')));
+  assert.equal(responses.filter(r => r.status === 401).length, 5);
+  assert.equal(responses.filter(r => r.status === 429).length, 3);
+});

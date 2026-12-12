@@ -51,6 +51,8 @@ app.get('/login', (c) => c.html(renderLogin()));
 app.post('/login', bodyLimit({ maxSize: 8192, onError: (c) => c.text('Слишком большой запрос', 413) }), async (c) => {
   const ip = clientIp(c);
   if (isLocked(ip)) return c.html(renderLogin('Слишком много попыток. Попробуйте через 15 минут.'), 429);
+  // Резервируем попытку до первого await: параллельные запросы не обходят лимит.
+  recordFailure(ip);
   const { password, code } = await c.req.parseBody();
   const passwordOK = typeof password === 'string' && password.length <= 1024 && verifyPassword(password, config.passwordHash);
   let factorOK = !config.twoFactor.required;
@@ -66,7 +68,6 @@ app.post('/login', bodyLimit({ maxSize: 8192, onError: (c) => c.text('Слишк
     setCookie(c, SESSION_COOKIE, createSession(), cookieOpts);
     return c.redirect('/admin/');
   }
-  recordFailure(ip);
   console.warn(`admin: неудачный вход с ${ip}`);
   return c.html(renderLogin('Неверные данные для входа.'), 401);
 });
