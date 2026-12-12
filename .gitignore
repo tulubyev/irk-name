@@ -4,7 +4,11 @@ dist/
 .DS_Store
 *.log
 .env
+.env.*
+!.env.example
 media/
 previews/
 data/commons-photos.candidates.json
 gov-out/
+
+.admin-auth/
