@@ -9,7 +9,7 @@
     "start": "node dist/server.mjs",
     "start:forms": "node dist/forms.mjs",
     "typecheck": "tsc --noEmit -p .",
-    "test": "esbuild tests/media.test.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/media.test.mjs && node --test dist/media.test.mjs"
+    "test": "esbuild tests/*.test.ts --bundle --platform=node --format=esm --packages=external --outdir=dist/tests && node --test dist/tests/*.test.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1147.0",

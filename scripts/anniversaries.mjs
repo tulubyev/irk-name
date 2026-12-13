@@ -1,5 +1,5 @@
 // Анализатор юбилейных дат и черновик пресс-пакета.
-//   node scripts/anniversaries.mjs [--year 2027] [--out report.md] [--json]
+//   node scripts/anniversaries.mjs [--year 2027] [--out report.md] [--issue-out issue.md] [--report-url URL] [--json]
 // В карточках известны только годы, поэтому юбилей определяется по году; день и месяц
 // нужно уточнить по источникам до публикации. Тексты строятся только из полей карточки.
 import { readFile, readdir, writeFile } from 'node:fs/promises';
@@ -117,6 +117,36 @@ export function renderReport(persons, year) {
   return head.concat(body).join('\n');
 }
 
+// GitHub ограничивает тело issue 65 536 символами. Сводка имеет отдельный
+// бюджет 12 000; полный пресс-пакет остаётся в артефакте Actions.
+export function renderIssueSummary(persons, year, reportUrl = 'https://github.com/tulubyev/irk-name/actions/workflows/anniversaries.yml') {
+  const url = new URL(reportUrl);
+  if (url.protocol !== 'https:' || reportUrl.length > 2048) throw new Error('Некорректная ссылка на полный отчёт');
+  const list = findAnniversaries(persons, year);
+  const inline = (value) => String(value).replace(/\s+/g, ' ').trim().slice(0, 180).replace(/[\\`*_[\]<>]/g, '\\$&');
+  const lines = [
+    `# Юбилейные даты ${year}: краткая сводка`, '',
+    `Найдено юбилеев: ${list.length}.`,
+    `События в карточках со статусом «проверено»: ${list.filter(a => a.person.status === 'verified').length}; приблизительные даты: ${list.filter(a => a.person.approx).length}.`, '',
+    'Черновик для редактора. Уточните день и месяц по источникам, проверьте факты и права на фото. На сайт автоматически не публикуется.', '',
+    `[Полный пресс-пакет — артефакт anniversaries в запуске Actions](${url.href})`, '',
+  ];
+  if (!list.length) return [...lines, 'Юбилеев в этом году нет.', ''].join('\n');
+  lines.push('## Первые кандидаты по значимости', '');
+  let shown = 0;
+  for (const a of list.slice(0, 20)) {
+    const { person: p, years, kind } = a;
+    const label = `${years} ${plural(years, 'год', 'года', 'лет')} ${kind === 'birth' ? 'со дня рождения' : 'со дня смерти'}`;
+    const flags = [p.status !== 'verified' ? 'требует проверки' : 'карточка проверена', ...(p.approx ? ['даты приблизительные'] : [])];
+    const line = `- [${inline(p.name)}](${SITE}/persona/${encodeURIComponent(p.slug)}/) — ${label}; ${flags.join('; ')}.`;
+    if (lines.join('\n').length + line.length + 200 > 12000) break;
+    lines.push(line);
+    shown++;
+  }
+  lines.push('', `Показано: ${shown} из ${list.length}. Все события и подробные черновики — в полном отчёте.`, '');
+  return lines.join('\n');
+}
+
 export async function loadPersons(dir = join(root, 'src/content/persons')) {
   const files = (await readdir(dir)).filter((f) => f.endsWith('.md'));
   const all = await Promise.all(files.map(async (f) => parsePerson(f.replace(/\.md$/, ''), await readFile(join(dir, f), 'utf8'))));
@@ -132,4 +162,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     : renderReport(persons, year);
   const out = arg('--out');
   if (out) await writeFile(out, text); else console.log(text);
+  const issueOut = arg('--issue-out');
+  if (issueOut) await writeFile(issueOut, renderIssueSummary(persons, year, arg('--report-url')));
 }

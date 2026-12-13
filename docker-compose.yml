@@ -7,6 +7,8 @@ services:
       context: .
       args:
         PUBLIC_CDN_URL: ${PUBLIC_CDN_URL:-https://cdn.irk.name}
+        PUBLIC_YANDEX_VERIFICATION: ${PUBLIC_YANDEX_VERIFICATION:-}
+        PUBLIC_GOOGLE_SITE_VERIFICATION: ${PUBLIC_GOOGLE_SITE_VERIFICATION:-}
     image: irk-name-web:latest
     restart: unless-stopped
     networks: [traefik]
@@ -45,6 +47,10 @@ services:
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
       ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET:-}
       ADMIN_ORIGIN: https://${SITE_HOST:-irk.name}
+      ADMIN_2FA_REQUIRED: ${ADMIN_2FA_REQUIRED:-false}
+      ADMIN_TOTP_SECRET: ${ADMIN_TOTP_SECRET:-}
+      ADMIN_RECOVERY_HASHES: ${ADMIN_RECOVERY_HASHES:-}
+      ADMIN_AUTH_DIR: /data/auth
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       GITHUB_REPO: ${GITHUB_REPO:-tulubyev/irk-name}
       GITHUB_BRANCH: ${GITHUB_BRANCH:-main}
@@ -60,6 +66,7 @@ services:
       PUBLIC_CDN_URL: ${PUBLIC_CDN_URL:-https://cdn.irk.name}
     volumes:
       - suggestions:/data/suggestions
+      - admin-auth:/data/auth
       - ./media:/data/media
     labels:
       - traefik.enable=true
@@ -105,6 +112,7 @@ services:
       - traefik.http.services.irkname-forms.loadbalancer.server.port=3001
 
 volumes:
+  admin-auth:
   suggestions:
 
 networks:
