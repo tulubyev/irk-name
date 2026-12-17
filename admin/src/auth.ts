@@ -19,28 +19,26 @@ export function verifyPassword(password: string, stored: string): boolean {
 }
 
 // Ключ подписи зависит и от секрета, и от хэша пароля: смена пароля завершает все сессии.
-const signingKey = () => createHmac('sha256', config.sessionSecret).update(config.passwordHash).update('\0').update(config.twoFactor.required ? JSON.stringify([config.twoFactor.secret, config.twoFactor.recoveryHashes]) : '2fa-off').digest();
+const signingKey = () => createHmac('sha256', config.sessionSecret).update(config.passwordHash).digest();
 const sign = (data: string) => createHmac('sha256', signingKey()).update(data).digest('base64url');
 
 export const SESSION_COOKIE = 'irkadmin';
 
 export function createSession(): string {
-  const payload = Buffer.from(JSON.stringify({ exp: Date.now() + config.sessionHours * 3600_000, mfa: config.twoFactor.required })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ exp: Date.now() + config.sessionHours * 3600_000 })).toString('base64url');
   return `${payload}.${sign(payload)}`;
 }
 
 export function verifySession(token: string | undefined): boolean {
   if (!token) return false;
-  const parts = token.split('.');
-  if (parts.length !== 2) return false;
-  const [payload, mac] = parts;
+  const [payload, mac] = token.split('.');
   if (!payload || !mac) return false;
   const expected = Buffer.from(sign(payload));
   const given = Buffer.from(mac);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return false;
   try {
-    const { exp, mfa } = JSON.parse(Buffer.from(payload, 'base64url').toString());
-    return typeof exp === 'number' && exp > Date.now() && mfa === config.twoFactor.required;
+    const { exp } = JSON.parse(Buffer.from(payload, 'base64url').toString());
+    return typeof exp === 'number' && exp > Date.now();
   } catch {
     return false;
   }

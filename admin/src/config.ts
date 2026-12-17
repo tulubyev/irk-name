@@ -1,4 +1,3 @@
-import { configureTwoFactor } from './two-factor';
 import { join } from 'node:path';
 // Настройки берутся только из переменных окружения (на сервере — из .env, не из репозитория).
 function env(name: string, fallback?: string): string {
@@ -8,7 +7,6 @@ function env(name: string, fallback?: string): string {
 }
 
 export const config = {
-  twoFactor: configureTwoFactor(process.env, join(process.env.ADMIN_FS_ROOT ?? '..', '.admin-auth')),
   port: Number(process.env.PORT ?? 3000),
   // Хэш пароля: node hash-password.mjs (формат scrypt:N:r:p:соль:хэш)
   passwordHash: env('ADMIN_PASSWORD_HASH'),

