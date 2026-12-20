@@ -10,6 +10,8 @@ import { media, processImage, type ProcessedImage } from './media';
 import { loginPage, listPage, editPage, inboxPage, suggestionPage, type Row } from './views';
 import * as suggestions from './suggestions';
 import { PASSWORD_TOGGLE_CSP } from './password-toggle';
+import { randomBytes } from 'node:crypto';
+import { mailConfigured, messages, sendReply, syncReplies } from './correspondence';
 
 // strict: false — /admin и /admin/ ведут на одну страницу
 export const app = new Hono({ strict: false }).basePath('/admin');
@@ -241,7 +243,25 @@ app.get('/predlozheniya', async (c) => {
 });
 app.get('/predlozheniya/:id', async (c) => {
   const s = await suggestions.get(c.req.param('id'));
-  return s ? c.html(suggestionPage(s)) : c.notFound();
+  return s ? c.html(suggestionPage(s, await messages(s.id), mailConfigured() && config.twoFactor.required, randomBytes(16).toString('hex'), c.req.query('mail'))) : c.notFound();
+});
+app.post('/predlozheniya/:id/mail/send', bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
+  const s = await suggestions.get(c.req.param('id'));
+  if (!s) return c.notFound();
+  const back = (code: string) => c.redirect(`/admin/predlozheniya/${s.id}?mail=${code}#mail`, 303);
+  if (!config.twoFactor.required) return c.text('Для переписки требуется включённая 2FA.', 403);
+  if (!mailConfigured()) return back('disabled');
+  const form = await c.req.parseBody();
+  try { await sendReply(s, typeof form.body === 'string' ? form.body : '', typeof form.requestId === 'string' ? form.requestId : ''); return back('sent'); }
+  catch (e) { return back(e instanceof Error && ['invalid', 'duplicate', 'unknown'].includes(e.message) ? e.message : 'error'); }
+});
+app.post('/predlozheniya/:id/mail/sync', bodyLimit({ maxSize: 1024 }), async (c) => {
+  const s = await suggestions.get(c.req.param('id'));
+  if (!s) return c.notFound();
+  const back = (code: string) => c.redirect(`/admin/predlozheniya/${s.id}?mail=${code}#mail`, 303);
+  if (!config.twoFactor.required) return c.text('Для переписки требуется включённая 2FA.', 403);
+  if (!mailConfigured()) return back('disabled');
+  try { await syncReplies(s); return back('synced'); } catch { return back('syncerror'); }
 });
 app.post('/predlozheniya/:id/delete', async (c) => {
   await suggestions.remove(c.req.param('id'));

@@ -23,4 +23,7 @@ test('contact section distinguishes missing, unrecorded and verified phone', asy
   assert.doesNotMatch(legacy, /Подтверждён по SMS/);
   const verified = String(await suggestionPage({ ...suggestion, senderPhone: '79991234567', senderPhoneVerified: true }));
   assert.match(verified, /Подтверждён по SMS/);
+  const hostile = String(await suggestionPage(suggestion, [{ id: 'a', direction: 'in', status: 'received', createdAt: '2026-12-20T08:00:00Z', messageId: '', body: '<script>alert(1)</script>' }]));
+  assert.doesNotMatch(hostile, /<script>alert\(1\)<\/script>/);
+  assert.match(hostile, /&lt;script&gt;/);
 });

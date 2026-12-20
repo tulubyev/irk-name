@@ -5,6 +5,7 @@ import { placesToText, sourcesToText, imagesOf, NEW_SLOTS, MAX_UPLOAD_BYTES, typ
 import { mediaUrl, sizedKey, media } from './media';
 import { FIELDS, RETENTION_DAYS, type Suggestion } from './suggestions';
 import { PASSWORD_TOGGLE_SCRIPT } from './password-toggle';
+import type { Message } from './correspondence';
 
 type H = HtmlEscapedString | Promise<HtmlEscapedString>;
 
@@ -186,14 +187,28 @@ ${items.map((s) => html`<tr><td style="white-space:nowrap">${fmtDate(s.createdAt
 </tbody></table>` : html`<p>Новых предложений нет.</p>`}`, { authed: true });
 }
 
-export function suggestionPage(s: Suggestion): H {
+export function suggestionPage(s: Suggestion, mail: Message[] = [], mailEnabled = false, requestId = '', flash?: string): H {
   const rows = (Object.keys(FIELDS) as (keyof typeof FIELDS)[]).filter((k) => k !== 'senderPhone' && s[k]);
+  const notices: Record<string, string> = {
+    sent: 'Письмо передано почтовому серверу.', synced: 'Почтовый ящик проверен.', disabled: 'Почтовый сервис ещё не настроен.',
+    invalid: 'Проверьте адрес и текст письма.', duplicate: 'Этот запрос уже обработан; повторно письмо не отправлено.',
+    unknown: 'Не удалось определить результат отправки. Проверьте ящик перед повторной отправкой.',
+    syncerror: 'Не удалось проверить почтовый ящик.', error: 'Не удалось выполнить операцию. Попробуйте позже.',
+  };
   return page(s.personName, html`<p><a href="/admin/predlozheniya">← Все предложения</a></p>
 <h1>${s.personName}</h1><p class="muted">Получено ${fmtDate(s.createdAt)}</p>
 <table>${rows.map((k) => html`<tr><th style="width:12rem">${FIELDS[k][0]}</th><td style="white-space:pre-wrap">${s[k]}</td></tr>`)}</table>
 <h2>Телефон для связи</h2>
 <table><tr><th style="width:12rem">Телефон</th><td>${s.senderPhone || 'Не указан'}</td></tr>
 <tr><th>Подтверждение</th><td>${!s.senderPhone ? 'Нет номера' : s.senderPhoneVerified === true ? 'Подтверждён по SMS' : 'Отметка о подтверждении не сохранена'}</td></tr></table>
+<section id="mail"><h2>Переписка по электронной почте</h2>
+${flash && notices[flash] ? html`<p class="msg">${notices[flash]}</p>` : ''}
+${mail.length ? mail.map(m => html`<div style="border:1px solid var(--border);background:#fff;border-radius:.4rem;padding:.7rem;margin:.5rem 0"><strong>${m.direction === 'out' ? 'Ответ редакции' : 'Письмо отправителя'}</strong> · ${fmtDate(m.createdAt)}${m.status === 'unknown' || m.status === 'sending' ? ' · результат отправки неизвестен' : ''}<div style="white-space:pre-wrap">${m.body}</div></div>`) : html`<p class="muted">Писем пока нет.</p>`}
+${!s.senderEmail ? html`<p>В предложении не указан e-mail; отправить ответ нельзя.</p>` : !mailEnabled ? html`<p>Почтовый сервис ещё не настроен.</p>` : html`
+<p>Адрес получателя: ${s.senderEmail}. По кнопке загружаются ответы на последние 20 писем редакции; письма остаются в почтовом ящике.</p>
+<form method="post" action="/admin/predlozheniya/${s.id}/mail/sync"><button>Проверить ответы</button></form>
+<form method="post" action="/admin/predlozheniya/${s.id}/mail/send"><input type="hidden" name="requestId" value="${requestId}"><label for="reply-body">Ваш ответ</label><textarea id="reply-body" name="body" maxlength="6000" required></textarea><p><button class="primary">Отправить письмо</button></p></form>`}
+</section>
 <div class="actions" style="margin-top:1rem">
 <a class="btn primary" href="/admin/new?name=${encodeURIComponent(s.personName)}">Создать запись</a>
 <form class="inline" method="post" action="/admin/predlozheniya/${s.id}/delete"><button>Удалить предложение</button></form></div>

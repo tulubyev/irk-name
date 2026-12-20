@@ -104,6 +104,7 @@ export async function list(): Promise<Suggestion[]> {
 
 export async function remove(id: string): Promise<void> {
   if (!isId(id)) return;
+  await rm(join(SUGGESTIONS_DIR, '.correspondence', id), { recursive: true, force: true });
   await rm(join(SUGGESTIONS_DIR, `${id}.json`), { force: true });
 }
 
