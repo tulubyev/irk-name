@@ -53,6 +53,18 @@ import Base from '../../layouts/Base.astro';
           <input id="senderEmail" name="senderEmail" type="email" maxlength="200" autocomplete="email" />
         </div>
       </div>
+      <label for="senderPhone">Телефон</label>
+      <input id="senderPhone" name="senderPhone" type="tel" maxlength="30" autocomplete="tel" placeholder="+7 900 000-00-00" aria-describedby="phone-hint phone-status" />
+      <p class="hint" id="phone-hint">Российский мобильный номер можно указать по желанию. Для подтверждения отметьте согласие ниже и получите код по SMS.</p>
+      <p><button id="phone-send" type="button" hidden>Получить код по SMS</button></p>
+      <div id="phone-code-area" hidden>
+        <label for="phone-code">Код из SMS</label>
+        <input id="phone-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" disabled />
+        <p><button id="phone-verify" type="button">Подтвердить номер</button></p>
+      </div>
+      <p class="hint" id="phone-status" role="status" aria-live="polite"></p>
+      <input type="hidden" name="phoneChallenge" id="phone-challenge" />
+      <noscript><p class="hint">Для подтверждения телефона нужен JavaScript. Можно оставить телефон пустым и указать e-mail.</p></noscript>
       <p class="hint">Контакты нужны только чтобы задать уточняющий вопрос; на сайте они не публикуются.</p>
     </fieldset>
 
@@ -63,7 +75,7 @@ import Base from '../../layouts/Base.astro';
     <input type="hidden" name="ts" id="ts" />
 
     <label class="consent">
-      <input type="checkbox" name="consent" required />
+      <input type="checkbox" id="consent" name="consent" required />
       <span>Даю согласие ООО «БИННКО» на обработку персональных данных, указанных в форме, для рассмотрения предложения в соответствии с <a href="/personalnye-dannye/" target="_blank">Политикой обработки персональных данных</a>. Данные хранятся на серверах в России не более 1 года. <span class="req" aria-hidden="true">*</span></span>
     </label>
 
@@ -78,6 +90,7 @@ import Base from '../../layouts/Base.astro';
         data: 'Проверьте заполнение обязательных полей и формат e-mail и отправьте форму ещё раз.',
         size: 'Слишком большой объём текста. Сократите описание или список источников.',
         limit: 'Слишком много отправок подряд. Попробуйте через час.',
+        phone: 'Подтвердите указанный телефон по SMS и отправьте форму ещё раз.',
         server: 'Не удалось сохранить предложение из-за ошибки на сервере. Попробуйте позже.'
       };
       var params = new URLSearchParams(location.search);
@@ -92,6 +105,60 @@ import Base from '../../layouts/Base.astro';
         el.textContent = MSG[code] || MSG.server;
         el.hidden = false;
       }
+      var form = document.getElementById('forma');
+      var phone = document.getElementById('senderPhone');
+      var send = document.getElementById('phone-send');
+      var area = document.getElementById('phone-code-area');
+      var otp = document.getElementById('phone-code');
+      var verify = document.getElementById('phone-verify');
+      var proof = document.getElementById('phone-challenge');
+      var status = document.getElementById('phone-status');
+      var pending = '';
+      var busy = false;
+      send.hidden = false;
+      function resetPhone() {
+        pending = ''; proof.value = ''; otp.value = ''; otp.disabled = true;
+        area.hidden = true; status.textContent = '';
+      }
+      phone.addEventListener('input', resetPhone);
+      async function post(path, values) {
+        var response = await fetch('/api/suggest/phone/' + path, { method: 'POST', body: new URLSearchParams(values) });
+        var data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'unavailable');
+        return data;
+      }
+      send.addEventListener('click', async function () {
+        if (busy) return;
+        if (!document.getElementById('consent').checked) { status.textContent = 'Сначала отметьте согласие на обработку персональных данных ниже.'; return; }
+        var number = phone.value.trim();
+        if (!number) { status.textContent = 'Укажите номер телефона.'; return; }
+        resetPhone(); busy = true; send.disabled = true; status.textContent = 'Отправляем код…';
+        try {
+          var data = await post('send', { phone: number, consent: 'yes' });
+          if (phone.value.trim() !== number) return;
+          pending = data.challenge; area.hidden = false; otp.disabled = false;
+          status.textContent = 'Код отправлен. Он действует 5 минут.'; otp.focus();
+        } catch (e) {
+          status.textContent = e.message === 'invalid' ? 'Проверьте российский мобильный номер.' : e.message === 'limit' ? 'Слишком много запросов. Попробуйте позже.' : 'Не удалось отправить SMS. Попробуйте позже или укажите e-mail.';
+        } finally { busy = false; send.disabled = false; }
+      });
+      verify.addEventListener('click', async function () {
+        if (busy || !pending) return;
+        if (!/^\d{6}$/.test(otp.value)) { status.textContent = 'Введите шестизначный код из SMS.'; return; }
+        var challenge = pending; busy = true; verify.disabled = true;
+        try {
+          await post('verify', { challenge: challenge, code: otp.value });
+          if (pending !== challenge) return;
+          proof.value = challenge; otp.value = ''; otp.disabled = true; area.hidden = true;
+          status.textContent = 'Номер подтверждён. Отправьте предложение в течение 30 минут.';
+        } catch { status.textContent = 'Неверный или просроченный код. Проверьте код или запросите новый.'; }
+        finally { busy = false; verify.disabled = false; }
+      });
+      form.addEventListener('submit', function (event) {
+        if (phone.value.trim() && !proof.value) {
+          event.preventDefault(); status.textContent = 'Подтвердите номер по SMS или оставьте поле телефона пустым.'; phone.focus();
+        }
+      });
     })();
   </script>
 </Base>
