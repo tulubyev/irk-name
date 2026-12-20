@@ -10,7 +10,8 @@
     "check": "astro check",
     "upload-media": "node scripts/upload-media.mjs",
     "test": "node --test scripts/*.test.mjs",
-    "fetch-commons": "node scripts/fetch-commons.mjs"
+    "fetch-commons": "node scripts/fetch-commons.mjs",
+    "check:seo": "node scripts/check-seo.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.10",
