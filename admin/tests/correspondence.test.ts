@@ -16,15 +16,18 @@ const data = { personName: 'Имя', years: '', activity: '', place: '', about: 
 test('mail password is read from a bounded regular file, without accepting symlinks', () => {
   const folder = mkdtempSync(join(tmpdir(), 'irk-secret-'));
   try {
+    process.env.MAIL_PASSWORD = 'temporary-test-value';
+    assert.equal(readMailPassword(), 'temporary-test-value');
     const file = join(folder, 'mail');
     writeFileSync(file, 'dummy-password\n', { mode: 0o600 });
     assert.equal(readMailPassword(file), 'dummy-password');
     assert.throws(() => readMailPassword('relative'), /config/);
+    assert.throws(() => readMailPassword(join(folder, 'missing')), /config/);
     symlinkSync(file, join(folder, 'link'));
     assert.throws(() => readMailPassword(join(folder, 'link')), /config/);
     writeFileSync(file, 'a'.repeat(4097));
     assert.throws(() => readMailPassword(file), /config/);
-  } finally { rmSync(folder, { recursive: true, force: true }); }
+  } finally { delete process.env.MAIL_PASSWORD; rmSync(folder, { recursive: true, force: true }); }
 });
 
 test('outgoing replies are recorded once, incoming replies match sender and thread, deletion removes history', async () => {

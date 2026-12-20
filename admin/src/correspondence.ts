@@ -21,10 +21,15 @@ const pathFor = (id: string, key: string) => {
 const digest = (s: string) => createHash('sha256').update(s).digest('hex');
 
 export function mailConfigured() {
-  return process.env.MAIL_ENABLED === 'true' && Boolean(process.env.MAIL_FROM && process.env.MAIL_SMTP_HOST && process.env.MAIL_SMTP_USER && process.env.MAIL_IMAP_HOST && process.env.MAIL_IMAP_USER && process.env.MAIL_PASSWORD_FILE);
+  return process.env.MAIL_ENABLED === 'true' && Boolean(process.env.MAIL_FROM && process.env.MAIL_SMTP_HOST && process.env.MAIL_SMTP_USER && process.env.MAIL_IMAP_HOST && process.env.MAIL_IMAP_USER && (process.env.MAIL_PASSWORD_FILE || process.env.MAIL_PASSWORD));
 }
 export function readMailPassword(path = process.env.MAIL_PASSWORD_FILE ?? ''): string {
-  if (!path || !path.startsWith('/')) throw new Error('config');
+  if (!path) {
+    const password = process.env.MAIL_PASSWORD ?? '';
+    if (!password || password.length > 4096 || /[\0\r\n]/.test(password)) throw new Error('config');
+    return password;
+  }
+  if (!path.startsWith('/')) throw new Error('config');
   let fd: number | undefined;
   try {
     fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
