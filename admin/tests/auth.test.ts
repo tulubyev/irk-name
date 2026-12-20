@@ -19,9 +19,11 @@ process.env.ADMIN_2FA_REQUIRED = 'true';
 process.env.ADMIN_TOTP_SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
 process.env.ADMIN_RECOVERY_HASHES = recoveryHash('01234567-89abcdef-01234567-89abcdef');
 process.env.ADMIN_AUTH_DIR = join(dir, 'auth');
+process.env.SUGGESTIONS_DIR = join(dir, 'suggestions');
 const { app } = await import('../src/app');
 const { createSession, verifySession } = await import('../src/auth');
 const { config } = await import('../src/config');
+const suggestions = await import('../src/suggestions');
 const login = (values: Record<string, string>, ip = '127.0.0.1', origin = 'https://irk.name') => app.request('https://irk.name/admin/login', {
   method: 'POST', headers: { origin, 'x-forwarded-for': ip }, body: new URLSearchParams(values),
 });
@@ -32,6 +34,23 @@ test('login form requires a second factor; anonymous admin access redirects', as
   const missing = await login({ password }, '127.0.0.2');
   assert.equal(missing.status, 401);
   assert.equal(missing.headers.get('set-cookie'), null);
+});
+test('correspondence endpoints require authentication and reject cross-origin requests', async () => {
+  const url = 'https://irk.name/admin/predlozheniya/1797746921476-98d8c9b9/mail/send';
+  const sameOrigin = await app.request(url, { method: 'POST', headers: { origin: 'https://irk.name' }, body: new URLSearchParams({ body: 'test' }) });
+  assert.equal(sameOrigin.status, 302);
+  const crossOrigin = await app.request(url, { method: 'POST', headers: { origin: 'https://example.org' }, body: new URLSearchParams({ body: 'test' }) });
+  assert.equal(crossOrigin.status, 403);
+});
+test('a configured second factor is required for correspondence and disabled mail sends nothing', async () => {
+  const id = await suggestions.save({ personName: 'Имя', years: '', activity: '', place: '', about: 'Описание', sources: 'Источник', photo: '', senderName: '', senderEmail: 'reader@example.org', consent: true, consentPolicy: 'test' });
+  const url = `https://irk.name/admin/predlozheniya/${id}/mail/send`;
+  const request = () => app.request(url, { method: 'POST', headers: { origin: 'https://irk.name', cookie: `irkadmin=${createSession()}` }, body: new URLSearchParams({ body: 'Текст', requestId: 'a'.repeat(32) }) });
+  const disabled = await request();
+  assert.equal(disabled.status, 303);
+  assert.match(disabled.headers.get('location')!, /mail=disabled/);
+  config.twoFactor.required = false;
+  try { assert.equal((await request()).status, 403); } finally { config.twoFactor.required = true; }
 });
 test('password can be shown and hidden without weakening the login CSP or changing its value', async () => {
   const response = await app.request('https://irk.name/admin/login');
