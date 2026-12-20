@@ -2,6 +2,7 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promise
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { LEGAL_DATE } from '../../src/lib/operator';
+import { normalizeRussianPhone } from './sms-ru';
 
 // Предложения посетителей хранятся только на сервере (том docker), не в git и не во внешних сервисах.
 export const SUGGESTIONS_DIR = process.env.SUGGESTIONS_DIR ?? '/data/suggestions';
@@ -20,6 +21,7 @@ export interface Suggestion {
   photo: string;
   senderName: string;
   senderEmail: string;
+  senderPhone?: string;
   consent: true;
   /** Редакция политики, на которую дано согласие */
   consentPolicy: string;
@@ -39,12 +41,13 @@ export const FIELDS = {
   photo: ['Фото', 1000, false],
   senderName: ['Ваше имя', 100, false],
   senderEmail: ['E-mail', 200, false],
+  senderPhone: ['Телефон (подтверждён по SMS)', 30, false],
 } as const satisfies Record<string, readonly [string, number, boolean]>;
 type FieldKey = keyof typeof FIELDS;
 
 const EMAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 
-export function validate(form: Record<string, unknown>): { ok: true; data: Omit<Suggestion, 'id' | 'createdAt'> } | { ok: false; errors: string[] } {
+export function validate(form: Record<string, unknown>, verifiedPhone?: string): { ok: true; data: Omit<Suggestion, 'id' | 'createdAt'> } | { ok: false; errors: string[] } {
   const errors: string[] = [];
   const out = {} as Record<FieldKey, string>;
   for (const [key, [label, max, required]] of Object.entries(FIELDS) as [FieldKey, (typeof FIELDS)[FieldKey]][]) {
@@ -55,6 +58,11 @@ export function validate(form: Record<string, unknown>): { ok: true; data: Omit<
     out[key] = v;
   }
   if (out.senderEmail && !EMAIL_RE.test(out.senderEmail)) errors.push('E-mail: неверный формат');
+  if (out.senderPhone) {
+    const phone = normalizeRussianPhone(out.senderPhone);
+    if (!phone || phone !== verifiedPhone) errors.push('Телефон: требуется подтверждение по SMS');
+    else out.senderPhone = phone;
+  }
   if (form.consent !== 'on' && form.consent !== 'yes') errors.push('Нужно согласие на обработку персональных данных');
   return errors.length ? { ok: false, errors } : { ok: true, data: { ...out, consent: true, consentPolicy: `/personalnye-dannye/, редакция от ${LEGAL_DATE}` } };
 }

@@ -93,8 +93,14 @@ services:
     environment:
       PORT: 3001
       FORMS_ORIGIN: https://${SITE_HOST:-irk.name}
+      SUGGEST_PHONE_ENABLED: ${SUGGEST_PHONE_ENABLED:-false}
+      SUGGEST_PHONE_SECRET: ${SUGGEST_PHONE_SECRET:-}
+      SUGGEST_PHONE_DATA_DIR: /data/suggestion-phone
+      SMS_RU_API_ID: ${SMS_RU_API_ID:-}
+      SMS_RU_SENDER: ${SMS_RU_SENDER:-}
     volumes:
       - suggestions:/data/suggestions
+      - suggestion-phone:/data/suggestion-phone
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3001/api/suggest/healthz"]
       interval: 30s
@@ -112,6 +118,7 @@ services:
       - traefik.http.services.irkname-forms.loadbalancer.server.port=3001
 
 volumes:
+  suggestion-phone:
   admin-auth:
   suggestions:
 
