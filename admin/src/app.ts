@@ -9,6 +9,7 @@ import { schema, parse, serialize, fromForm, issuesToText, newUploadsFromForm, a
 import { media, processImage, type ProcessedImage } from './media';
 import { loginPage, listPage, editPage, inboxPage, suggestionPage, type Row } from './views';
 import * as suggestions from './suggestions';
+import { PASSWORD_TOGGLE_CSP } from './password-toggle';
 
 // strict: false — /admin и /admin/ ведут на одну страницу
 export const app = new Hono({ strict: false }).basePath('/admin');
@@ -21,7 +22,7 @@ app.use('*', async (c, next) => {
   c.header('X-Content-Type-Options', 'nosniff');
   c.header('Referrer-Policy', 'same-origin');
   c.header('Cache-Control', 'no-store');
-  c.header('Content-Security-Policy', `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' ${config.cdnUrl}; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`);
+  c.header('Content-Security-Policy', `default-src 'none'; script-src ${PASSWORD_TOGGLE_CSP}; style-src 'unsafe-inline'; img-src 'self' ${config.cdnUrl}; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`);
 });
 
 app.get('/healthz', (c) => c.text('ok'));

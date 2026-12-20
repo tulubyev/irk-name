@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { scryptSync } from 'node:crypto';
+import { createHash, scryptSync } from 'node:crypto';
+import { runInNewContext } from 'node:vm';
 import { generateTotp, recoveryHash } from '../src/two-factor';
 const dir = await mkdtemp(join(tmpdir(), 'irk-auth-'));
 after(() => rm(dir, { recursive: true, force: true }));
@@ -31,6 +32,34 @@ test('login form requires a second factor; anonymous admin access redirects', as
   const missing = await login({ password }, '127.0.0.2');
   assert.equal(missing.status, 401);
   assert.equal(missing.headers.get('set-cookie'), null);
+});
+test('password can be shown and hidden without weakening the login CSP or changing its value', async () => {
+  const response = await app.request('https://irk.name/admin/login');
+  const body = await response.text();
+  assert.match(body, /id="password" name="password" type="password"/);
+  assert.match(body, /id="show-password"[^>]*type="button"[^>]*hidden/);
+  assert.match(body, /name="code"/);
+  const script = body.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script);
+  const hash = createHash('sha256').update(script).digest('base64');
+  const csp = response.headers.get('content-security-policy') ?? '';
+  assert.ok(csp.includes(`script-src 'sha256-${hash}'`));
+  assert.ok(!csp.match(/script-src[^;]*'unsafe-inline'/));
+
+  const password = { type: 'password', value: 'sample-password' };
+  let handler = () => {};
+  const attrs: Record<string, string> = {};
+  const toggle = {
+    hidden: true, textContent: 'Показать пароль',
+    addEventListener: (_event: string, fn: () => void) => { handler = fn; },
+    setAttribute: (key: string, value: string) => { attrs[key] = value; },
+  };
+  runInNewContext(script, { document: { getElementById: (id: string) => id === 'password' ? password : toggle } });
+  assert.equal(toggle.hidden, false);
+  handler(); assert.equal(password.type, 'text'); assert.equal(password.value, 'sample-password');
+  assert.equal(toggle.textContent, 'Скрыть пароль'); assert.equal(attrs['aria-pressed'], 'true');
+  handler(); assert.equal(password.type, 'password'); assert.equal(password.value, 'sample-password');
+  assert.equal(toggle.textContent, 'Показать пароль'); assert.equal(attrs['aria-pressed'], 'false');
 });
 test('password and fresh OTP create a session, but OTP replay does not', async () => {
   const code = generateTotp(process.env.ADMIN_TOTP_SECRET!);

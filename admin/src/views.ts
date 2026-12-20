@@ -4,6 +4,7 @@ import { SPHERES, ERAS, CONNECTIONS, DISTRICTS } from '../../src/lib/taxonomy';
 import { placesToText, sourcesToText, imagesOf, NEW_SLOTS, MAX_UPLOAD_BYTES, type PersonData } from './person';
 import { mediaUrl, sizedKey, media } from './media';
 import { FIELDS, RETENTION_DAYS, type Suggestion } from './suggestions';
+import { PASSWORD_TOGGLE_SCRIPT } from './password-toggle';
 
 type H = HtmlEscapedString | Promise<HtmlEscapedString>;
 
@@ -24,6 +25,7 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:.4rem .5
 .badge{font-size:.75rem;border-radius:.3rem;padding:.05rem .4rem;white-space:nowrap}.warn{background:var(--warn)}.ok{background:var(--ok)}.arch{background:#e8e4ef}
 form.inline{display:inline}button,.btn{font:inherit;border:1px solid var(--border);background:#fff;border-radius:.4rem;padding:.3rem .7rem;cursor:pointer;color:var(--fg);text-decoration:none;display:inline-block}
 button.primary,.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+button[hidden]{display:none}.password-toggle{margin-top:.4rem}
 label{display:block;font-weight:600;margin:.8rem 0 .2rem}.hint{font-weight:400;color:var(--muted);font-size:.85rem}
 input[type=text],input[type=url],input[type=password],input[type=search],input[type=number],select,textarea{width:100%;font:inherit;padding:.4rem .5rem;border:1px solid var(--border);border-radius:.4rem;background:#fff}
 textarea{min-height:6rem;font-family:ui-monospace,monospace;font-size:.85rem}
@@ -49,10 +51,11 @@ export function loginPage(error?: string, requireSecondFactor = false): H {
 ${error ? html`<p class="msg err">${error}</p>` : ''}
 <form method="post" action="/admin/login" style="max-width:22rem">
 <label for="password">Пароль</label><input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+<button id="show-password" class="password-toggle" type="button" aria-controls="password" aria-pressed="false" hidden>Показать пароль</button>
 ${requireSecondFactor ? html`<label for="code">Код из приложения или резервный код</label>
 <input id="code" name="code" type="text" autocomplete="one-time-code" maxlength="80" spellcheck="false" required>
 <p class="hint">Введите шестизначный код из приложения-аутентификатора. Если телефон недоступен, используйте один из резервных кодов.</p>` : ''}
-<p><button class="primary">Войти</button></p></form>`);
+<p><button class="primary">Войти</button></p></form><script>${raw(PASSWORD_TOGGLE_SCRIPT)}</script>`);
 }
 
 export interface Row { slug: string; sha: string; name: string; years: string; status: string; archived: boolean; error?: string }
