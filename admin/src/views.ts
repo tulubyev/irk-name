@@ -187,10 +187,13 @@ ${items.map((s) => html`<tr><td style="white-space:nowrap">${fmtDate(s.createdAt
 }
 
 export function suggestionPage(s: Suggestion): H {
-  const rows = (Object.keys(FIELDS) as (keyof typeof FIELDS)[]).filter((k) => s[k]);
+  const rows = (Object.keys(FIELDS) as (keyof typeof FIELDS)[]).filter((k) => k !== 'senderPhone' && s[k]);
   return page(s.personName, html`<p><a href="/admin/predlozheniya">← Все предложения</a></p>
 <h1>${s.personName}</h1><p class="muted">Получено ${fmtDate(s.createdAt)}</p>
 <table>${rows.map((k) => html`<tr><th style="width:12rem">${FIELDS[k][0]}</th><td style="white-space:pre-wrap">${s[k]}</td></tr>`)}</table>
+<h2>Телефон для связи</h2>
+<table><tr><th style="width:12rem">Телефон</th><td>${s.senderPhone || 'Не указан'}</td></tr>
+<tr><th>Подтверждение</th><td>${!s.senderPhone ? 'Нет номера' : s.senderPhoneVerified === true ? 'Подтверждён по SMS' : 'Отметка о подтверждении не сохранена'}</td></tr></table>
 <div class="actions" style="margin-top:1rem">
 <a class="btn primary" href="/admin/new?name=${encodeURIComponent(s.personName)}">Создать запись</a>
 <form class="inline" method="post" action="/admin/predlozheniya/${s.id}/delete"><button>Удалить предложение</button></form></div>

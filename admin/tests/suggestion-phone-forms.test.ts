@@ -37,6 +37,7 @@ test('form accepts only a verified, matching and unused phone proof', async () =
     assert.match((await post('/api/suggest/', { ...form, senderPhone: '79991234568' })).headers.get('location')!, /oshibka=phone/);
     assert.equal((await post('/api/suggest/', form)).headers.get('location'), '/predlozhit/spasibo/');
     assert.equal((await list())[0].senderPhone, '79991234567');
+    assert.equal((await list())[0].senderPhoneVerified, true);
     assert.match((await post('/api/suggest/', form)).headers.get('location')!, /oshibka=phone/);
     assert.equal((await post('/api/suggest/', { ...form, senderPhone: '', phoneChallenge: '' })).headers.get('location'), '/predlozhit/spasibo/');
   } finally { globalThis.fetch = originalFetch; rmSync(dir, { recursive: true, force: true }); }

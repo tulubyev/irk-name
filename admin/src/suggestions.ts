@@ -22,6 +22,7 @@ export interface Suggestion {
   senderName: string;
   senderEmail: string;
   senderPhone?: string;
+  senderPhoneVerified?: true;
   consent: true;
   /** Редакция политики, на которую дано согласие */
   consentPolicy: string;
@@ -64,7 +65,7 @@ export function validate(form: Record<string, unknown>, verifiedPhone?: string):
     else out.senderPhone = phone;
   }
   if (form.consent !== 'on' && form.consent !== 'yes') errors.push('Нужно согласие на обработку персональных данных');
-  return errors.length ? { ok: false, errors } : { ok: true, data: { ...out, consent: true, consentPolicy: `/personalnye-dannye/, редакция от ${LEGAL_DATE}` } };
+  return errors.length ? { ok: false, errors } : { ok: true, data: { ...out, ...(out.senderPhone ? { senderPhoneVerified: true as const } : {}), consent: true, consentPolicy: `/personalnye-dannye/, редакция от ${LEGAL_DATE}` } };
 }
 
 export async function save(data: Omit<Suggestion, 'id' | 'createdAt'>): Promise<string> {
