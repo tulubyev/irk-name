@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import type { ImapFlow } from 'imapflow';
@@ -9,9 +9,23 @@ import type { Suggestion } from '../src/suggestions';
 const dir = mkdtempSync(join(tmpdir(), 'irk-mail-'));
 process.env.SUGGESTIONS_DIR = dir;
 process.env.MAIL_FROM = 'editor@example.org';
-const { sendReply, messages, syncReplies } = await import('../src/correspondence');
+const { sendReply, messages, syncReplies, readMailPassword } = await import('../src/correspondence');
 const { remove, save, get, purgeExpired } = await import('../src/suggestions');
 const data = { personName: 'Имя', years: '', activity: '', place: '', about: 'Описание', sources: 'Источник', photo: '', senderName: '', senderEmail: 'reader@example.org', consent: true as const, consentPolicy: 'test' };
+
+test('mail password is read from a bounded regular file, without accepting symlinks', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'irk-secret-'));
+  try {
+    const file = join(folder, 'mail');
+    writeFileSync(file, 'dummy-password\n', { mode: 0o600 });
+    assert.equal(readMailPassword(file), 'dummy-password');
+    assert.throws(() => readMailPassword('relative'), /config/);
+    symlinkSync(file, join(folder, 'link'));
+    assert.throws(() => readMailPassword(join(folder, 'link')), /config/);
+    writeFileSync(file, 'a'.repeat(4097));
+    assert.throws(() => readMailPassword(file), /config/);
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+});
 
 test('outgoing replies are recorded once, incoming replies match sender and thread, deletion removes history', async () => {
   try {

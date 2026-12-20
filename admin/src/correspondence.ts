@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { constants, closeSync, fstatSync, openSync, readFileSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import nodemailer from 'nodemailer';
@@ -20,7 +21,19 @@ const pathFor = (id: string, key: string) => {
 const digest = (s: string) => createHash('sha256').update(s).digest('hex');
 
 export function mailConfigured() {
-  return process.env.MAIL_ENABLED === 'true' && Boolean(process.env.MAIL_FROM && process.env.MAIL_SMTP_HOST && process.env.MAIL_SMTP_USER && process.env.MAIL_SMTP_PASS && process.env.MAIL_IMAP_HOST && process.env.MAIL_IMAP_USER && process.env.MAIL_IMAP_PASS);
+  return process.env.MAIL_ENABLED === 'true' && Boolean(process.env.MAIL_FROM && process.env.MAIL_SMTP_HOST && process.env.MAIL_SMTP_USER && process.env.MAIL_IMAP_HOST && process.env.MAIL_IMAP_USER && process.env.MAIL_PASSWORD_FILE);
+}
+export function readMailPassword(path = process.env.MAIL_PASSWORD_FILE ?? ''): string {
+  if (!path || !path.startsWith('/')) throw new Error('config');
+  let fd: number | undefined;
+  try {
+    fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+    const stat = fstatSync(fd);
+    if (!stat.isFile() || stat.size === 0 || stat.size > 4096) throw new Error('config');
+    const password = readFileSync(fd, 'utf8').replace(/\r?\n$/, '');
+    if (!password || password.includes('\0')) throw new Error('config');
+    return password;
+  } catch { throw new Error('config'); } finally { if (fd !== undefined) closeSync(fd); }
 }
 function port(env: string, fallback: number) {
   const n = Number(process.env[env] || fallback);
@@ -51,7 +64,7 @@ function smtpSender(): Sender {
   const smtpPort = port('MAIL_SMTP_PORT', 465);
   const transport = nodemailer.createTransport({
     host: process.env.MAIL_SMTP_HOST!, port: smtpPort, secure: smtpPort === 465,
-    requireTLS: smtpPort !== 465, auth: { user: process.env.MAIL_SMTP_USER!, pass: process.env.MAIL_SMTP_PASS! },
+    requireTLS: smtpPort !== 465, auth: { user: process.env.MAIL_SMTP_USER!, pass: readMailPassword() },
     connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 30_000,
   });
   return async (m) => { await transport.sendMail({ from: process.env.MAIL_FROM!, ...m }); };
@@ -82,7 +95,7 @@ export async function syncReplies(s: Suggestion, factory?: () => ImapFlow): Prom
   const ids = thread.filter(m => m.direction === 'out').map(m => m.messageId).filter(x => /^<[^\s<>]+>$/.test(x)).slice(-20);
   if (!ids.length) return 0;
   await ensureDir(s.id);
-  const client = factory ? factory() : new ImapFlow({ host: process.env.MAIL_IMAP_HOST!, port: port('MAIL_IMAP_PORT', 993), secure: true, auth: { user: process.env.MAIL_IMAP_USER!, pass: process.env.MAIL_IMAP_PASS! }, logger: false, connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 30_000 });
+  const client = factory ? factory() : new ImapFlow({ host: process.env.MAIL_IMAP_HOST!, port: port('MAIL_IMAP_PORT', 993), secure: true, auth: { user: process.env.MAIL_IMAP_USER!, pass: readMailPassword() }, logger: false, connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 30_000 });
   let added = 0;
   try {
     await client.connect();
