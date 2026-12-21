@@ -255,13 +255,19 @@ p.muted { color: var(--muted); font-family: var(--font-text); font-size: 0.85rem
 .suggest-form fieldset { border: 1px solid var(--border); border-radius: 0.6rem; background: var(--surface); padding: 0.8rem 1rem 1rem; margin: 0 0 1rem; }
 .suggest-form legend { font-weight: 600; padding: 0 0.3rem; }
 .suggest-form label { display: block; margin: 0.8rem 0 0.25rem; font-size: 0.88rem; }
-.suggest-form input[type='text'], .suggest-form input[type='email'], .suggest-form textarea {
+.suggest-form input[type='text'], .suggest-form input[type='email'], .suggest-form input[type='tel'], .suggest-form textarea {
   width: 100%; box-sizing: border-box; font: inherit; color: var(--text); background: var(--bg);
   border: 1px solid var(--border); border-radius: 0.45rem; padding: 0.5rem 0.65rem;
 }
 .suggest-form input:focus, .suggest-form textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .suggest-form textarea { resize: vertical; }
 .suggest-form .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+.suggest-form .phone-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5.5rem, 7rem); gap: 0 1rem; }
+.suggest-form .phone-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+.suggest-form .phone-actions button { font: inherit; font-size: 0.85rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 0.45rem; padding: 0.4rem 0.7rem; cursor: pointer; }
+.suggest-form .phone-actions button:hover { border-color: var(--accent); }
+.suggest-form .suggest-details { margin-top: 0.9rem; }
+.suggest-form .suggest-details summary { cursor: pointer; font-size: 0.9rem; }
 .suggest-form .hint { color: var(--muted); font-size: 0.8rem; margin: 0.3rem 0 0; font-weight: 400; }
 .suggest-form .req { color: var(--accent); }
 .suggest-form .consent { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.85rem; line-height: 1.45; }

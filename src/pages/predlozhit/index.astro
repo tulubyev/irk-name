@@ -14,8 +14,10 @@ import Base from '../../layouts/Base.astro';
     <fieldset>
       <legend>О персоне</legend>
       <label for="personName">Имя, отчество, фамилия <span class="req" aria-hidden="true">*</span></label>
-      <input id="personName" name="personName" type="text" maxlength="200" required />
+      <input id="personName" name="personName" type="text" maxlength="200" placeholder="В любом порядке" required />
 
+      <details class="suggest-details">
+      <summary>Дополнительные сведения <span class="hint">— по желанию</span></summary>
       <div class="form-row">
         <div>
           <label for="years">Годы жизни</label>
@@ -30,41 +32,45 @@ import Base from '../../layouts/Base.astro';
       <label for="place">Населённый пункт и район, с которыми связан человек</label>
       <input id="place" name="place" type="text" maxlength="200" />
 
-      <label for="about">Чем известен <span class="req" aria-hidden="true">*</span></label>
-      <textarea id="about" name="about" rows="5" maxlength="3000" required placeholder="Коротко и по фактам"></textarea>
+      <label for="about">Чем известен</label>
+      <textarea id="about" name="about" rows="5" maxlength="3000" placeholder="Коротко и по фактам"></textarea>
 
-      <label for="sources">Источники <span class="req" aria-hidden="true">*</span></label>
-      <textarea id="sources" name="sources" rows="3" maxlength="3000" required placeholder="Ссылки на статьи, книги, музеи, архивы — по одной на строку"></textarea>
-      <p class="hint">Без источников запись не публикуется.</p>
+      <label for="sources">Источники</label>
+      <textarea id="sources" name="sources" rows="3" maxlength="3000" placeholder="Ссылки на статьи, книги, музеи, архивы — по одной на строку"></textarea>
+      <p class="hint">Источники помогут редакции проверить сведения.</p>
 
       <label for="photo">Фото со свободной лицензией</label>
       <input id="photo" name="photo" type="text" maxlength="1000" placeholder="ссылка, например, на Wikimedia Commons" />
+      </details>
     </fieldset>
 
     <fieldset>
-      <legend>Для обратной связи <span class="hint">— по желанию</span></legend>
+      <legend>Для обратной связи</legend>
       <div class="form-row">
         <div>
-          <label for="senderName">Ваше имя</label>
-          <input id="senderName" name="senderName" type="text" maxlength="100" autocomplete="name" />
+          <label for="senderName">Ваше имя <span class="req" aria-hidden="true">*</span></label>
+          <input id="senderName" name="senderName" type="text" maxlength="100" autocomplete="name" required />
         </div>
         <div>
-          <label for="senderEmail">E-mail</label>
-          <input id="senderEmail" name="senderEmail" type="email" maxlength="200" autocomplete="email" />
+          <label for="senderEmail">E-mail <span class="req" aria-hidden="true">*</span></label>
+          <input id="senderEmail" name="senderEmail" type="email" maxlength="200" autocomplete="email" required />
         </div>
       </div>
-      <label for="senderPhone">Телефон</label>
-      <input id="senderPhone" name="senderPhone" type="tel" maxlength="30" autocomplete="tel" placeholder="+7 900 000-00-00" aria-describedby="phone-hint phone-status" />
-      <p class="hint" id="phone-hint">Российский мобильный номер можно указать по желанию. Для подтверждения отметьте согласие ниже и получите код по SMS.</p>
-      <p><button id="phone-send" type="button" hidden>Получить код по SMS</button></p>
-      <div id="phone-code-area" hidden>
-        <label for="phone-code">Код из SMS</label>
-        <input id="phone-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" disabled />
-        <p><button id="phone-verify" type="button">Подтвердить номер</button></p>
+      <div class="phone-row">
+        <div>
+          <label for="senderPhone">Телефон <span class="hint">— по желанию</span></label>
+          <input id="senderPhone" name="senderPhone" type="tel" maxlength="30" autocomplete="tel" placeholder="+7 900 000-00-00" aria-describedby="phone-hint phone-status" />
+        </div>
+        <div>
+          <label for="phone-code">Код из SMS</label>
+          <input id="phone-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" disabled />
+        </div>
       </div>
+      <p class="hint" id="phone-hint">Чтобы подтвердить номер, отметьте согласие ниже и получите код по SMS.</p>
+      <div class="phone-actions"><button id="phone-send" type="button" hidden>Получить код по SMS</button><button id="phone-verify" type="button" hidden>Подтвердить номер</button></div>
       <p class="hint" id="phone-status" role="status" aria-live="polite"></p>
       <input type="hidden" name="phoneChallenge" id="phone-challenge" />
-      <noscript><p class="hint">Для подтверждения телефона нужен JavaScript. Можно оставить телефон пустым и указать e-mail.</p></noscript>
+      <noscript><p class="hint">Для подтверждения телефона нужен JavaScript. Можно оставить поле телефона пустым.</p></noscript>
       <p class="hint">Контакты нужны только чтобы задать уточняющий вопрос; на сайте они не публикуются.</p>
     </fieldset>
 
@@ -98,6 +104,7 @@ import Base from '../../layouts/Base.astro';
       var slug = params.get('slug');
       if (slug && /^[a-z0-9-]+$/.test(slug)) {
         document.getElementById('about').value = 'Уточнение к записи https://irk.name/persona/' + slug + '/ :\n';
+        document.querySelector('.suggest-details').open = true;
       }
       var code = params.get('oshibka');
       if (code) {
@@ -108,7 +115,6 @@ import Base from '../../layouts/Base.astro';
       var form = document.getElementById('forma');
       var phone = document.getElementById('senderPhone');
       var send = document.getElementById('phone-send');
-      var area = document.getElementById('phone-code-area');
       var otp = document.getElementById('phone-code');
       var verify = document.getElementById('phone-verify');
       var proof = document.getElementById('phone-challenge');
@@ -118,7 +124,7 @@ import Base from '../../layouts/Base.astro';
       send.hidden = false;
       function resetPhone() {
         pending = ''; proof.value = ''; otp.value = ''; otp.disabled = true;
-        area.hidden = true; status.textContent = '';
+        verify.hidden = true; status.textContent = '';
       }
       phone.addEventListener('input', resetPhone);
       async function post(path, values) {
@@ -136,10 +142,10 @@ import Base from '../../layouts/Base.astro';
         try {
           var data = await post('send', { phone: number, consent: 'yes' });
           if (phone.value.trim() !== number) return;
-          pending = data.challenge; area.hidden = false; otp.disabled = false;
+          pending = data.challenge; verify.hidden = false; otp.disabled = false;
           status.textContent = 'Код отправлен. Он действует 5 минут.'; otp.focus();
         } catch (e) {
-          status.textContent = e.message === 'invalid' ? 'Проверьте российский мобильный номер.' : e.message === 'limit' ? 'Слишком много запросов. Попробуйте позже.' : 'Не удалось отправить SMS. Попробуйте позже или укажите e-mail.';
+          status.textContent = e.message === 'invalid' ? 'Проверьте номер телефона.' : e.message === 'limit' ? 'Слишком много запросов. Попробуйте позже.' : 'Не удалось отправить SMS. Попробуйте позже или оставьте телефон пустым.';
         } finally { busy = false; send.disabled = false; }
       });
       verify.addEventListener('click', async function () {
@@ -149,7 +155,7 @@ import Base from '../../layouts/Base.astro';
         try {
           await post('verify', { challenge: challenge, code: otp.value });
           if (pending !== challenge) return;
-          proof.value = challenge; otp.value = ''; otp.disabled = true; area.hidden = true;
+          proof.value = challenge; otp.value = ''; otp.disabled = true; verify.hidden = true;
           status.textContent = 'Номер подтверждён. Отправьте предложение в течение 30 минут.';
         } catch { status.textContent = 'Неверный или просроченный код. Проверьте код или запросите новый.'; }
         finally { busy = false; verify.disabled = false; }

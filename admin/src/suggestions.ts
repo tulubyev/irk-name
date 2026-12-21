@@ -37,11 +37,11 @@ export const FIELDS = {
   years: ['Годы жизни', 60, false],
   activity: ['Вид деятельности', 200, false],
   place: ['Населённый пункт, район', 200, false],
-  about: ['Чем известен', 3000, true],
-  sources: ['Источники', 3000, true],
+  about: ['Чем известен', 3000, false],
+  sources: ['Источники', 3000, false],
   photo: ['Фото', 1000, false],
-  senderName: ['Ваше имя', 100, false],
-  senderEmail: ['E-mail', 200, false],
+  senderName: ['Ваше имя', 100, true],
+  senderEmail: ['E-mail', 200, true],
   senderPhone: ['Телефон (подтверждён по SMS)', 30, false],
 } as const satisfies Record<string, readonly [string, number, boolean]>;
 type FieldKey = keyof typeof FIELDS;
