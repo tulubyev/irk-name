@@ -31,7 +31,7 @@ test('form accepts only a verified, matching and unused phone proof', async () =
     const sent = await post('/api/suggest/phone/send', { phone: '79991234567', consent: 'yes' });
     assert.equal(sent.status, 200);
     const { challenge } = await sent.json() as { challenge: string };
-    const form = { personName: 'Имя', about: 'Описание', sources: 'Источник', consent: 'on', senderPhone: '79991234567', phoneChallenge: challenge };
+    const form = { personName: 'Фамилия Имя Отчество', senderName: 'Отправитель', senderEmail: 'reader@example.org', consent: 'on', senderPhone: '79991234567', phoneChallenge: challenge };
     assert.match((await post('/api/suggest/', form)).headers.get('location')!, /oshibka=phone/);
     assert.equal((await post('/api/suggest/phone/verify', { challenge, code })).status, 200);
     assert.match((await post('/api/suggest/', { ...form, senderPhone: '79991234568' })).headers.get('location')!, /oshibka=phone/);
@@ -40,5 +40,9 @@ test('form accepts only a verified, matching and unused phone proof', async () =
     assert.equal((await list())[0].senderPhoneVerified, true);
     assert.match((await post('/api/suggest/', form)).headers.get('location')!, /oshibka=phone/);
     assert.equal((await post('/api/suggest/', { ...form, senderPhone: '', phoneChallenge: '' })).headers.get('location'), '/predlozhit/spasibo/');
+    assert.match((await post('/api/suggest/', { ...form, senderPhone: '', phoneChallenge: '', senderName: '' })).headers.get('location')!, /oshibka=data/);
+    assert.match((await post('/api/suggest/', { ...form, senderPhone: '', phoneChallenge: '', senderEmail: '' })).headers.get('location')!, /oshibka=data/);
+    assert.match((await post('/api/suggest/', { ...form, senderPhone: '', phoneChallenge: '', senderEmail: 'bad' })).headers.get('location')!, /oshibka=data/);
+    assert.match((await post('/api/suggest/', { ...form, senderPhone: '', phoneChallenge: '', personName: '' })).headers.get('location')!, /oshibka=data/);
   } finally { globalThis.fetch = originalFetch; rmSync(dir, { recursive: true, force: true }); }
 });
