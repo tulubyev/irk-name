@@ -3,6 +3,7 @@ import { SITE, districtsOf, lifespan, type Person } from './persons';
 import { OPERATOR } from './operator';
 import { mediaUrl } from './media';
 import { SPHERES } from './taxonomy';
+import { personDates } from './person-dates';
 
 export const BRAND = 'Иркутяне';
 
@@ -29,7 +30,8 @@ export function clip(text: string, max = 160): string {
   const t = text.replace(/\s+/g, ' ').trim();
   if (t.length <= max) return t;
   const cut = t.slice(0, max - 1);
-  return `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[\s,;:—-]+$/, '')}…`;
+  const boundary = cut.lastIndexOf(' ');
+  return `${(boundary > 0 ? cut.slice(0, boundary) : cut).replace(/[\s,;:—-]+$/, '')}…`;
 }
 
 /** Самые «заметные» записи: больше источников, есть фото, короткое имя — для описаний страниц. */
@@ -50,6 +52,13 @@ export const namesOf = (list: Person[], n = 4) => notable(list, n).map((p) => p.
 export function personTitle(d: Person['data']): string {
   const years = lifespan(d);
   return `${d.name}${years ? ` (${years})` : ''} — биография`;
+}
+
+/** Имя, описание и связь с регионом — только из опубликованной карточки. */
+export function personDescription(d: Person['data']): string {
+  const summary = clip(d.summary, 165);
+  const region = /иркут|ангарск|байкал|братск/i.test(summary) ? '' : ' Связь с Иркутской областью.';
+  return clip(`${d.name}: ${summary}${region}`, 240);
 }
 
 /** Связанные записи для перелинковки: общие сферы, районы, век. */
@@ -176,6 +185,7 @@ export function profileLd(person: Person, url: string, title: string) {
       name: d.name,
       url,
       description: d.summary,
+      ...personDates(d),
       ...(image ? { image } : {}),
       knowsAbout: d.spheres.map((s) => SPHERES[s]),
     },

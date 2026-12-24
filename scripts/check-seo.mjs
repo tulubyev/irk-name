@@ -2,6 +2,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sitemapLocations } from './text-sitemap.mjs';
 const tags = (html, name) => [...html.matchAll(new RegExp(`<${name}\\b(?:[^>"']|"[^"]*"|'[^']*')*>`, 'gi'))].map(m => m[0]);
 const attr = (tag, name) => tag.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*(["'])([\\s\\S]*?)\\1`, 'i'))?.[2];
 export function inspectHtml(html, url) {
@@ -32,11 +33,13 @@ async function* walk(dir) {
 }
 export async function checkBuiltSite(dir = 'dist') {
   const issues = [], pages = [], sitemap = new Set(), titles = new Map(), descriptions = new Map();
+  let textSitemap;
   for await (const path of walk(dir)) {
     const rel = relative(dir, path).replaceAll('\\', '/');
     if (/^sitemap.*\.xml$/.test(rel)) {
-      for (const match of (await readFile(path, 'utf8')).matchAll(/<loc>(.*?)<\/loc>/g)) if (!match[1].endsWith('.xml')) sitemap.add(match[1]);
+      for (const url of sitemapLocations(await readFile(path, 'utf8'))) if (!url.endsWith('.xml')) sitemap.add(url);
     }
+    if (rel === 'sitemap.txt') textSitemap = (await readFile(path, 'utf8')).split(/\r?\n/).filter(Boolean);
     if (!rel.endsWith('.html')) continue;
     const route = '/' + rel.replace(/index\.html$/, '');
     const url = new URL(route, 'https://irk.name').href;
@@ -50,6 +53,13 @@ export async function checkBuiltSite(dir = 'dist') {
     }
   }
   if (!sitemap.size) issues.push('Sitemap пуст или отсутствует');
+  if (!textSitemap?.length) issues.push('sitemap.txt пуст или отсутствует');
+  else {
+    const textUrls = new Set(textSitemap);
+    if (textUrls.size !== textSitemap.length) issues.push('sitemap.txt: повторяющиеся URL');
+    for (const url of textUrls) if (!sitemap.has(url)) issues.push(`sitemap.txt: лишний URL ${url}`);
+    for (const url of sitemap) if (!textUrls.has(url)) issues.push(`sitemap.txt: отсутствует URL ${url}`);
+  }
   for (const page of pages) {
     if (page.indexable && !sitemap.has(page.canonical)) issues.push(`${relative(dir, page.path)}: отсутствует в sitemap`);
     if (!page.indexable && sitemap.has(page.canonical)) issues.push(`${relative(dir, page.path)}: noindex попал в sitemap`);
