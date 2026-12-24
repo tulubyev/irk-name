@@ -5,7 +5,7 @@ import { SPHERES, ERAS, CONNECTIONS, STATUS, DISTRICTS } from '../../lib/taxonom
 import { render } from 'astro:content';
 import { mediaUrl, mediaSrcset } from '../../lib/media';
 import PersonCard from '../../components/PersonCard.astro';
-import { personTitle, relatedTo, profileLd, breadcrumbLd, clip, BRAND } from '../../lib/seo';
+import { personTitle, personDescription, relatedTo, profileLd, breadcrumbLd, BRAND } from '../../lib/seo';
 
 export async function getStaticPaths() {
   const persons = await getPersons();
@@ -26,7 +26,7 @@ const jsonLd = [
   ]),
 ];
 ---
-<Base title={d.name} fullTitle={`${title} | ${BRAND}`} description={clip(d.summary, 300)} type="profile" image={d.photo ? mediaUrl(d.photo.key) : undefined} jsonLd={jsonLd}>
+<Base title={d.name} fullTitle={`${title} | ${BRAND}`} description={personDescription(d)} type="profile" image={d.photo ? mediaUrl(d.photo.key) : undefined} jsonLd={jsonLd}>
   <nav class="breadcrumbs"><a href="/">Все имена</a> › {d.name}</nav>
   <article class="prose">
     <h1>{d.name}</h1>
