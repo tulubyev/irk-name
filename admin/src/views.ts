@@ -35,7 +35,7 @@ textarea{min-height:6rem;font-family:ui-monospace,monospace;font-size:.85rem}
 .msg{padding:.6rem .8rem;border-radius:.4rem;margin:0 0 1rem}.msg.ok{background:var(--ok)}.msg.err{background:var(--err)}
 .toolbar{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem}.toolbar input{max-width:20rem}
 .muted{color:var(--muted)}.actions{display:flex;gap:.3rem;flex-wrap:wrap}
-.traffic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1rem}.traffic-box{background:#fff;border:1px solid var(--border);border-radius:.5rem;padding:.8rem;min-width:0}.traffic-scroll{max-height:17rem;overflow:auto;overscroll-behavior:contain}.traffic-box h2{font-size:1.05rem;margin:.1rem 0 .6rem}
+.traffic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1rem}.traffic-box{background:#fff;border:1px solid var(--border);border-radius:.5rem;padding:.8rem;min-width:0}.traffic-scroll{max-height:17rem;overflow:auto;overscroll-behavior:contain}.traffic-box h2{font-size:1.05rem;margin:.1rem 0 .6rem}.traffic-events td{min-width:9rem;max-width:28rem;overflow-wrap:anywhere}.traffic-events td:nth-child(3),.traffic-events td:nth-child(4),.traffic-events td:nth-child(5){min-width:18rem}
 `;
 
 export function page(title: string, body: H, opts: { authed?: boolean } = {}): H {
@@ -222,6 +222,8 @@ export interface TrafficSummary {
   categories: Record<string, number>; countries: Record<string, number>;
   cities: Record<string, number>; networks: Record<string, number>; persons: Record<string, number>;
   daily_unique_ips: Array<{ day: string; count: number }>;
+  detail_days: number; detail_limit: number; event_total: number; event_page: number;
+  events: Array<{ at: string; ip: string; url: string; referer: string; agent: string; category: string; country: string; network: string }>;
 }
 
 export function trafficPage(data: TrafficSummary | null): H {
@@ -236,6 +238,10 @@ ${box('Категории клиентов', Object.entries(data.categories))}
 ${box('Страны', Object.entries(data.countries))}
 ${box('Города (приблизительно)', Object.entries(data.cities))}
 ${box('Сети', Object.entries(data.networks))}
-${box('Запросы к карточкам персон', Object.entries(data.persons))}
-</div>`, { authed: true });
+${box('Запросы к адресам персон (включая отсутствующие)', Object.entries(data.persons))}
+</div>
+<section class="traffic-box" style="margin-top:1rem"><h2>Подробные запросы</h2>
+<p class="muted">Последние ${data.detail_days} дней; не более ${data.detail_limit} подробных записей в сутки. Адреса и источники могут содержать персональные данные. Время указано в UTC. Строка источника может отсутствовать или быть сокращена браузером. Записи: ${data.event_total}.</p>
+<div class="traffic-scroll" tabindex="0" role="region" aria-label="Подробные запросы"><table class="traffic-events"><thead><tr><th>Время (UTC)</th><th>IP</th><th>Адрес и параметры</th><th>Источник перехода</th><th>Клиент</th><th>Категория</th><th>Страна</th><th>Сеть</th></tr></thead><tbody>${data.events.map((event) => html`<tr><td>${event.at}</td><td>${event.ip || 'не определён'}</td><td>${event.url || '—'}</td><td>${event.referer || 'не передан'}</td><td>${event.agent || 'не передан'}</td><td>${event.category}</td><td>${event.country}</td><td>${event.network}</td></tr>`)}</tbody></table></div>
+<p class="actions">${data.event_page > 1 ? html`<a class="btn" href="/admin/traffic?page=${data.event_page - 1}">← Новее</a>` : ''}<span>Страница ${data.event_page}</span>${data.event_page * 100 < data.event_total ? html`<a class="btn" href="/admin/traffic?page=${data.event_page + 1}">Старее →</a>` : ''}</p></section>`, { authed: true });
 }

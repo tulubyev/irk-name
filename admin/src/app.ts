@@ -127,8 +127,11 @@ app.get('/', async (c) => {
 });
 
 app.get('/traffic', async (c) => {
+  if (!config.twoFactor.required) return c.text('Для просмотра статистики требуется включённая двухфакторная защита.', 403);
+  const rawPage = c.req.query('page') ?? '1';
+  const pageNumber = /^[0-9]{1,4}$/.test(rawPage) ? Math.min(3500, Math.max(1, Number(rawPage))) : 1;
   try {
-    const response = await fetch('http://traffic:8089/summary', { signal: AbortSignal.timeout(2500) });
+    const response = await fetch(`http://traffic:8089/summary?page=${pageNumber}`, { signal: AbortSignal.timeout(2500) });
     if (!response.ok) throw new Error('unavailable');
     const data = await response.json() as TrafficSummary;
     return c.html(trafficPage(data));

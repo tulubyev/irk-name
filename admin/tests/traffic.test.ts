@@ -6,6 +6,7 @@ process.env.ADMIN_SESSION_SECRET = 'x'.repeat(64);
 process.env.ADMIN_STORE = 'fs';
 const { trafficPage } = await import('../src/views');
 const { app } = await import('../src/app');
+const { createSession } = await import('../src/auth');
 
 test('statistics require an authenticated admin session', async () => {
   const r = await app.request('https://irk.name/admin/traffic');
@@ -13,12 +14,20 @@ test('statistics require an authenticated admin session', async () => {
   assert.equal(r.headers.get('location'), '/admin/login');
 });
 
+test('statistics refuse access if second factor is disabled', async () => {
+  const r = await app.request('https://irk.name/admin/traffic', { headers: { cookie: `irkadmin=${createSession()}` } });
+  assert.equal(r.status, 403);
+});
+
 test('statistics render bounded scroll areas and escape labels', async () => {
   const html = String(await trafficPage({ days: 30, since: '2026-12-01', requests: 3, retention_days: 30,
-    categories: { '<script>': 3 }, countries: {}, cities: {}, networks: {}, persons: {}, daily_unique_ips: [] }));
+    categories: { '<script>': 3 }, countries: {}, cities: {}, networks: {}, persons: {}, daily_unique_ips: [], detail_days: 7, detail_limit: 50000, event_page: 1, event_total: 1, events: [{ at: '2026-12-26', ip: '192.0.2.1', url: '/?x=<script>', referer: '<script>', agent: 'test', category: 'прочие', country: 'RU', network: 'test' }] }));
   assert.match(html, /traffic-scroll/);
   assert.match(html, /max-height:17rem;overflow:auto/);
   assert.match(html, /&lt;script&gt;/);
   assert.doesNotMatch(html, /<script>/);
   assert.match(html, /разные IP/i);
+  assert.match(html, /Источник перехода/);
+  assert.match(html, /192\.0\.2\.1/);
+  assert.doesNotMatch(html, /<script>/);
 });
