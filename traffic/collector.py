@@ -42,6 +42,7 @@ def init_db(path):
       CREATE TABLE IF NOT EXISTS unique_ips(day TEXT NOT NULL, token BLOB NOT NULL, PRIMARY KEY(day,token));
       CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, day TEXT NOT NULL, at TEXT NOT NULL, ip TEXT NOT NULL, url TEXT NOT NULL, referer TEXT NOT NULL, agent TEXT NOT NULL, category TEXT NOT NULL, country TEXT NOT NULL, network TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS events_day ON events(day);
+      CREATE INDEX IF NOT EXISTS events_at ON events(at);
 
     ''')
     db.commit()
