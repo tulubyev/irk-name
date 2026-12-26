@@ -13,7 +13,7 @@ docker exec "$web" wget -qO- --header='X-Forwarded-For: 8.8.8.8' --header='User-
 docker exec "$web" wget -qO- --header='X-Forwarded-For: 8.8.8.8' --header='User-Agent: test' http://127.0.0.1/persona/nonexistent-ci/ >/dev/null 2>&1 || true
 for _ in $(seq 1 20); do
   summary=$(docker exec "$web" wget -qO- http://traffic:8089/summary || true)
-  if printf '%s' "$summary" | python3 -c 'import json,sys; v=json.load(sys.stdin); assert v["requests"] == 2; assert v["daily_unique_ips"][0]["count"] == 1; assert any(e["url"] == "/?campaign=integration" and e["referer"] == "https://example.org/from" and e["ip"] == "8.8.8.8" for e in v["events"]); assert v["persons"].get("nonexistent-ci") == 1' 2>/dev/null; then
+  if printf '%s' "$summary" | python3 -c 'import json,sys; v=json.load(sys.stdin); assert v["requests"] == 2; assert v["daily_unique_ips"][0]["count"] == 1; assert any(e["url"] == "https://127.0.0.1/?campaign=integration" and e["referer"] == "https://example.org/from" and e["ip"] == "8.8.8.8" for e in v["events"]); assert v["persons"].get("nonexistent-ci") == 1' 2>/dev/null; then
     echo 'Mirrored requests counted once, with one daily unique IP.'
     exit 0
   fi
