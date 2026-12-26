@@ -48,9 +48,9 @@ test('deploys only intended services after SHA and 2FA checks', () => {
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(f.calls(), [
       'compose --profile admin config --format json',
-      'compose --profile admin build web admin',
-      'compose --profile admin up -d --no-deps --no-build web forms admin',
-      'compose --profile admin ps web forms admin',
+      'compose --profile admin build web admin traffic',
+      'compose --profile admin up -d --no-deps --no-build traffic web forms admin',
+      'compose --profile admin ps web forms admin traffic',
     ]);
     assert.ok(!r.stdout.includes('test-secret-do-not-print'));
   } finally { rmSync(f.root, { recursive: true, force: true }); }
@@ -80,7 +80,7 @@ test('a failed build does not recreate containers', () => {
   try {
     const r = f.run([f.sha], f.good, { DEPLOY_TEST_BUILD_FAIL: '1' });
     assert.notEqual(r.status, 0);
-    assert.deepEqual(f.calls(), ['compose --profile admin config --format json', 'compose --profile admin build web admin']);
+    assert.deepEqual(f.calls(), ['compose --profile admin config --format json', 'compose --profile admin build web admin traffic']);
   } finally { rmSync(f.root, { recursive: true, force: true }); }
 });
 

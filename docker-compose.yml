@@ -11,7 +11,7 @@ services:
         PUBLIC_GOOGLE_SITE_VERIFICATION: ${PUBLIC_GOOGLE_SITE_VERIFICATION:-}
     image: irk-name-web:latest
     restart: unless-stopped
-    networks: [traefik]
+    networks: [traefik, traffic-internal]
     labels:
       - traefik.enable=true
       - traefik.docker.network=${TRAEFIK_NETWORK:-traefik-public}
@@ -42,7 +42,7 @@ services:
       dockerfile: admin/Dockerfile
     image: irk-name-admin:latest
     restart: unless-stopped
-    networks: [traefik]
+    networks: [traefik, traffic-internal]
     environment:
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
       ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET:-}
@@ -90,6 +90,23 @@ services:
       - traefik.http.routers.irkname-admin.service=irkname-admin
       - traefik.http.services.irkname-admin.loadbalancer.server.port=3000
 
+  # Собирает только обращения к веб-страницам; порты наружу не публикуются.
+  traffic:
+    build:
+      context: .
+      dockerfile: traffic/Dockerfile
+    image: irk-name-traffic:latest
+    restart: unless-stopped
+    networks: [traffic-internal, traffic-egress]
+    volumes:
+      - traffic-data:/data
+      - ${TRAFFIC_GEOIP_DIR:-/var/lib/irk-name/geoip}:/geoip:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8089/healthz', timeout=2).read()"]
+      interval: 30s
+      timeout: 4s
+      retries: 3
+
   # Приём формы «Предложить персону» (/api/suggest). Работает всегда, секретов не требует.
   # Предложения пишутся только в том suggestions на этом сервере; читает их админка.
   forms:
@@ -128,11 +145,15 @@ services:
       - traefik.http.services.irkname-forms.loadbalancer.server.port=3001
 
 volumes:
+  traffic-data:
   suggestion-phone:
   admin-auth:
   suggestions:
 
 networks:
+  traffic-internal:
+    internal: true
+  traffic-egress: {}
   traefik:
     name: ${TRAEFIK_NETWORK:-traefik-public}
     external: true
