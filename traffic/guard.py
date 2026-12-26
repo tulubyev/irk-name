@@ -15,7 +15,7 @@ VERIFY_PENDING_MAX = 64
 
 
 class Guard:
-    def __init__(self, path, clock=time.time, verifier=report.verify):
+    def __init__(self, path, clock=time.time, verifier=report.verify.__wrapped__):
         self.db = sqlite3.connect(path, timeout=0.2)
         self.db.execute('PRAGMA journal_mode=WAL')
         self.db.executescript('''
@@ -35,13 +35,22 @@ class Guard:
         if not provider:
             return False
         key = (ip, provider)
-        future = self.checks.get(key)
+        cached = self.checks.get(key)
+        if cached is not None and cached[0].done():
+            try:
+                ttl = 3600 if cached[0].result() is True else 60
+            except Exception:
+                ttl = 60
+            if self.clock() - cached[1] >= ttl:
+                del self.checks[key]
+                cached = None
+        future = cached[0] if cached else None
         if future is None:
             # Never enqueue an unbounded number of expensive DNS lookups.
-            if sum(not f.done() for f in self.checks.values()) >= VERIFY_PENDING_MAX:
+            if sum(not f.done() for f, _ in self.checks.values()) >= VERIFY_PENDING_MAX:
                 return False
             future = self.pool.submit(self.verifier, ip, provider)
-            self.checks[key] = future
+            self.checks[key] = (future, self.clock())
             if len(self.checks) > MAX_TRACKED:
                 self.checks.popitem(last=False)
         else:

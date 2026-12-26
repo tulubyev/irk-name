@@ -70,10 +70,23 @@ class GuardTest(unittest.TestCase):
         self.guard.verifier = lambda ip, provider: ip == '8.8.8.8'
         self.guard.verified('8.8.8.8', 'Googlebot/2.1')
         self.guard.verified('1.1.1.1', 'Googlebot/2.1')
-        for future in self.guard.checks.values(): future.result(timeout=3)
+        for future, _ in self.guard.checks.values(): future.result(timeout=3)
         for _ in range(30): self.assertFalse(self.guard.check('8.8.8.8', 'Googlebot/2.1'))
         for _ in range(10): self.assertFalse(self.guard.check('1.1.1.1', 'Googlebot/2.1'))
         self.assertTrue(self.guard.check('1.1.1.1', 'Googlebot/2.1'))
+    def test_failed_dns_is_rechecked_and_verified_crawler_is_unblocked(self):
+        ip = '8.8.8.8'
+        self.assertFalse(self.guard.verified(ip, 'Googlebot/2.1'))
+        for future, _ in self.guard.checks.values(): future.result(timeout=3)
+        for _ in range(11): self.guard.check(ip, 'Googlebot/2.1')
+        self.assertTrue(self.guard.list_blocks()[0]['active'])
+        self.clock.t += 61
+        self.guard.verifier = lambda ip, provider: True
+        self.guard.verified(ip, 'Googlebot/2.1')
+        for future, _ in self.guard.checks.values(): future.result(timeout=3)
+        self.assertFalse(self.guard.check(ip, 'Googlebot/2.1'))
+        self.assertEqual(self.guard.list_blocks(), [])
+
     def test_internal_redirects_do_not_increase_rate(self):
         for _ in range(25):
             self.assertFalse(self.guard.check('8.8.8.8', 'client', 'same-request'))
