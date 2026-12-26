@@ -20,6 +20,7 @@ for _ in $(seq 1 20); do
   sleep 1
 done
 echo 'Traffic integration did not return expected aggregates.' >&2
+printf 'Summary: %s\n' "$summary" >&2
 docker logs "$web" 2>&1 | tail -20 >&2
 docker logs "$collector" 2>&1 | tail -20 >&2
 exit 1
