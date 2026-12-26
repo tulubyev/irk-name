@@ -7,7 +7,7 @@ import { verifyPassword, createSession, verifySession, SESSION_COOKIE, isLocked,
 import { store, ConflictError } from './store';
 import { schema, parse, serialize, fromForm, issuesToText, newUploadsFromForm, arrangeImages, SLUG_RE, type ImgRow } from './person';
 import { media, processImage, type ProcessedImage } from './media';
-import { loginPage, listPage, editPage, inboxPage, suggestionPage, type Row } from './views';
+import { loginPage, listPage, editPage, inboxPage, suggestionPage, trafficPage, type TrafficSummary, type Row } from './views';
 import * as suggestions from './suggestions';
 import { PASSWORD_TOGGLE_CSP } from './password-toggle';
 import { randomBytes } from 'node:crypto';
@@ -86,6 +86,7 @@ const requireAuth = async (c: Context, next: Next) => {
 };
 app.use('/', requireAuth);
 app.use('/new', requireAuth);
+app.use('/traffic', requireAuth);
 app.use('/p/*', requireAuth);
 app.use('/predlozheniya', requireAuth);
 app.use('/predlozheniya/*', requireAuth);
@@ -123,6 +124,17 @@ app.get('/', async (c) => {
   if (show === 'needs-check' || show === 'verified') rows = rows.filter((r) => r.status === show);
   const flash = c.req.query('saved') ? savedMessage(c.req.query('saved')!) : undefined;
   return c.html(listPage(rows, q, show, flash, store.describe()));
+});
+
+app.get('/traffic', async (c) => {
+  try {
+    const response = await fetch('http://traffic:8089/summary', { signal: AbortSignal.timeout(2500) });
+    if (!response.ok) throw new Error('unavailable');
+    const data = await response.json() as TrafficSummary;
+    return c.html(trafficPage(data));
+  } catch {
+    return c.html(trafficPage(null), 503);
+  }
 });
 
 const savedMessage = (slug: string) =>

@@ -35,6 +35,7 @@ textarea{min-height:6rem;font-family:ui-monospace,monospace;font-size:.85rem}
 .msg{padding:.6rem .8rem;border-radius:.4rem;margin:0 0 1rem}.msg.ok{background:var(--ok)}.msg.err{background:var(--err)}
 .toolbar{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem}.toolbar input{max-width:20rem}
 .muted{color:var(--muted)}.actions{display:flex;gap:.3rem;flex-wrap:wrap}
+.traffic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1rem}.traffic-box{background:#fff;border:1px solid var(--border);border-radius:.5rem;padding:.8rem;min-width:0}.traffic-scroll{max-height:17rem;overflow:auto;overscroll-behavior:contain}.traffic-box h2{font-size:1.05rem;margin:.1rem 0 .6rem}
 `;
 
 export function page(title: string, body: H, opts: { authed?: boolean } = {}): H {
@@ -42,7 +43,7 @@ export function page(title: string, body: H, opts: { authed?: boolean } = {}): H
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow"><title>${title} — админка irk.name</title><style>${raw(CSS)}</style></head>
 <body><header><a href="/admin/">irk.name · админка</a><span class="sp"></span>
-${opts.authed ? html`<a href="/admin/predlozheniya">Предложения</a><a href="/admin/new">+ Новая запись</a><a href="/" target="_blank" rel="noopener">Сайт ↗</a>
+${opts.authed ? html`<a href="/admin/predlozheniya">Предложения</a><a href="/admin/traffic">Посещаемость</a><a href="/admin/new">+ Новая запись</a><a href="/" target="_blank" rel="noopener">Сайт ↗</a>
 <form class="inline" method="post" action="/admin/logout"><button>Выйти</button></form>` : ''}
 </header><main>${body}</main></body></html>`;
 }
@@ -213,4 +214,28 @@ ${!s.senderEmail ? html`<p>В предложении не указан e-mail; �
 <a class="btn primary" href="/admin/new?name=${encodeURIComponent(s.personName)}">Создать запись</a>
 <form class="inline" method="post" action="/admin/predlozheniya/${s.id}/delete"><button>Удалить предложение</button></form></div>
 <p class="muted">«Создать запись» переносит только имя персоны. Факты переносите вручную после проверки по источникам.</p>`, { authed: true });
+}
+
+
+export interface TrafficSummary {
+  days: number; since: string; requests: number; retention_days: number;
+  categories: Record<string, number>; countries: Record<string, number>;
+  cities: Record<string, number>; networks: Record<string, number>; persons: Record<string, number>;
+  daily_unique_ips: Array<{ day: string; count: number }>;
+}
+
+export function trafficPage(data: TrafficSummary | null): H {
+  const box = (title: string, rows: Array<[string, number]>) => html`<section class="traffic-box"><h2>${title}</h2><div class="traffic-scroll" tabindex="0" role="region" aria-label=${title}>${rows.length ? html`<table><thead><tr><th>Название</th><th>Количество</th></tr></thead><tbody>${rows.map(([label, count]) => html`<tr><td>${label}</td><td>${count}</td></tr>`)}</tbody></table>` : html`<p class="muted">Пока нет данных.</p>`}</div></section>`;
+  if (!data) return page('Посещаемость', html`<h1>Посещаемость</h1><p class="msg err">Статистика временно недоступна. Проверьте состояние сервиса сбора.</p>`, { authed: true });
+  return page('Посещаемость', html`<h1>Посещаемость</h1>
+<p>За последние ${data.days} дней, начиная с ${data.since}: <strong>${data.requests} запросов к публичным маршрутам сайта</strong>.</p>
+<p class="muted">Учитываются запросы, а не только люди или просмотры. Один человек может использовать несколько IP; за одним IP могут находиться несколько человек. Число уникальных IP считается отдельно за каждый день. Форма, админка, CDN и ресурсы /_astro/ в эту статистику не входят. Данные хранятся до ${data.retention_days} дней; сбор приблизительный.</p>
+<div class="traffic-grid">
+${box('Разные IP по дням', data.daily_unique_ips.map((item) => [item.day, item.count]))}
+${box('Категории клиентов', Object.entries(data.categories))}
+${box('Страны', Object.entries(data.countries))}
+${box('Города (приблизительно)', Object.entries(data.cities))}
+${box('Сети', Object.entries(data.networks))}
+${box('Запросы к карточкам персон', Object.entries(data.persons))}
+</div>`, { authed: true });
 }

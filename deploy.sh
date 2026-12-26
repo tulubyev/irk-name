@@ -61,7 +61,7 @@ print('Настройки админки проверены, значения с
 PY
 
 # Только сервисы сайта; другие контейнеры, тома и образы не удаляются.
-docker compose --profile admin build web admin
-docker compose --profile admin up -d --no-deps --no-build web forms admin
-docker compose --profile admin ps web forms admin
+docker compose --profile admin build web admin traffic
+docker compose --profile admin up -d --no-deps --no-build traffic web forms admin
+docker compose --profile admin ps web forms admin traffic
 echo "Применён коммит $ACTUAL. Проверьте /healthz, /admin/healthz и вход с 2FA."
