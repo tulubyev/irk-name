@@ -9,6 +9,8 @@ import report
 
 WINDOW = 3.0
 MAX_REQUESTS = 10
+LONG_WINDOW = 60.0
+LONG_MAX_REQUESTS = 25
 BAN_SECONDS = 15 * 60
 MAX_TRACKED = 20000
 VERIFY_PENDING_MAX = 64
@@ -19,8 +21,10 @@ class Guard:
         self.db = sqlite3.connect(path, timeout=0.2)
         self.db.execute('PRAGMA journal_mode=WAL')
         self.db.executescript('''
-          CREATE TABLE IF NOT EXISTS blocks(ip TEXT PRIMARY KEY, started REAL NOT NULL, expires REAL NOT NULL);
+          CREATE TABLE IF NOT EXISTS blocks(ip TEXT PRIMARY KEY, started REAL NOT NULL, expires REAL NOT NULL, window REAL NOT NULL DEFAULT 3);
         ''')
+        if 'window' not in {row[1] for row in self.db.execute('PRAGMA table_info(blocks)')}:
+            self.db.execute('ALTER TABLE blocks ADD COLUMN window REAL NOT NULL DEFAULT 3')
         self.db.commit()
         self.clock = clock
         self.verifier = verifier
@@ -90,17 +94,19 @@ class Guard:
         if row and row[0] > now:
             return result(True)
         window = self.windows.pop(ip, collections.deque())
-        while window and window[0] <= now - WINDOW:
+        while window and window[0] <= now - LONG_WINDOW:
             window.popleft()
         window.append(now)
         self.windows[ip] = window
         if len(self.windows) > MAX_TRACKED:
             self.windows.popitem(last=False)
-        if len(window) <= MAX_REQUESTS:
+        short_count = sum(t > now - WINDOW for t in window)
+        trigger_window = WINDOW if short_count > MAX_REQUESTS else (LONG_WINDOW if len(window) > LONG_MAX_REQUESTS else 0)
+        if not trigger_window:
             return result(False)
-        self.db.execute('INSERT INTO blocks VALUES(?,?,?) ON CONFLICT(ip) DO UPDATE SET started=excluded.started, expires=excluded.expires', (ip, now, now + BAN_SECONDS))
-        # Reclassify the requests in this burst, including those received just before the ban.
-        cutoff = dt.datetime.fromtimestamp(now - WINDOW, dt.timezone.utc).isoformat()
+        self.db.execute('INSERT INTO blocks(ip,started,expires,window) VALUES(?,?,?,?) ON CONFLICT(ip) DO UPDATE SET started=excluded.started, expires=excluded.expires, window=excluded.window', (ip, now, now + BAN_SECONDS, trigger_window))
+        # Reclassify the requests in the triggering window, including those before the ban.
+        cutoff = dt.datetime.fromtimestamp(now - trigger_window, dt.timezone.utc).isoformat()
         self.db.execute('UPDATE events SET is_bot=1 WHERE ip=? AND at>=?', (ip, cutoff))
         self.db.commit()
         self.windows.pop(ip, None)
@@ -115,6 +121,6 @@ class Guard:
         now = self.clock()
         self.db.execute('DELETE FROM blocks WHERE expires < ?', (now - 30 * 86400,))
         self.db.commit()
-        rows = self.db.execute('SELECT ip,started,expires FROM blocks ORDER BY started DESC LIMIT 200').fetchall()
+        rows = self.db.execute('SELECT ip,started,expires,window FROM blocks ORDER BY started DESC LIMIT 200').fetchall()
         def iso(t): return dt.datetime.fromtimestamp(t, dt.timezone.utc).isoformat()
-        return [{'ip': ip, 'started': iso(started), 'expires': iso(expires), 'active': expires > now} for ip, started, expires in rows]
+        return [{'ip': ip, 'started': iso(started), 'expires': iso(expires), 'window': window, 'active': expires > now} for ip, started, expires, window in rows]

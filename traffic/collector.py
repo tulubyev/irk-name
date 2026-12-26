@@ -46,7 +46,7 @@ def init_db(path):
       CREATE INDEX IF NOT EXISTS events_day ON events(day);
       CREATE INDEX IF NOT EXISTS events_at ON events(at);
       CREATE INDEX IF NOT EXISTS events_ip_at ON events(ip, at);
-      CREATE TABLE IF NOT EXISTS blocks(ip TEXT PRIMARY KEY, started REAL NOT NULL, expires REAL NOT NULL);
+      CREATE TABLE IF NOT EXISTS blocks(ip TEXT PRIMARY KEY, started REAL NOT NULL, expires REAL NOT NULL, window REAL NOT NULL DEFAULT 3);
 
     ''')
     if 'is_bot' not in {row[1] for row in db.execute('PRAGMA table_info(events)')}:
@@ -98,8 +98,8 @@ def record(db, secret, citydb, asndb, forwarded, agent, person, url='', referer=
         row = db.execute("SELECT n FROM counts WHERE day=? AND kind='detail_count' AND label='events'", (day,)).fetchone()
         if (row[0] if row else 0) < MAX_EVENTS_PER_DAY:
             increment(db, day, 'detail_count', 'events')
-            ban = db.execute('SELECT started,expires FROM blocks WHERE ip=?', (ip,)).fetchone() if ip else None
-            is_bot = blocked or bool(ban and ban[0] - guard.WINDOW <= now.timestamp() <= ban[1])
+            ban = db.execute('SELECT started,expires,window FROM blocks WHERE ip=?', (ip,)).fetchone() if ip else None
+            is_bot = blocked or bool(ban and ban[0] - ban[2] <= now.timestamp() <= ban[1])
             db.execute('INSERT INTO events(day,at,ip,url,referer,agent,category,country,network,is_bot) VALUES(?,?,?,?,?,?,?,?,?,?)',
                 (day, now.isoformat(), ip or '', url[:8192], referer[:8192], agent[:1024], category, country, network, int(is_bot)))
         if person and re.fullmatch(r'[a-z0-9-]{1,120}', person):

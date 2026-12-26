@@ -33,6 +33,28 @@ class GuardTest(unittest.TestCase):
         self.assertTrue(self.guard.list_blocks()[0]['active'])
         self.clock.t += guard.BAN_SECONDS + 1
         self.assertFalse(self.guard.check('8.8.8.8', 'client'))
+    def test_slow_scanner_blocks_after_25_in_a_minute(self):
+        ip = '93.123.109.165'
+        with patch.object(collector.report, 'category', return_value='прочие запросы'):
+            for i in range(25):
+                now = dt.datetime.fromtimestamp(self.clock.t, dt.timezone.utc)
+                self.assertFalse(self.guard.check(ip, 'client'))
+                collector.record(self.db, b'x'*32, None, None, ip, 'client', '', now=now)
+                self.clock.t += 2
+        self.assertTrue(self.guard.check(ip, 'client'))
+        block = self.guard.list_blocks()[0]
+        self.assertEqual(block['window'], 60)
+        result = collector.summary(self.db, today=dt.datetime.fromtimestamp(self.clock.t, dt.timezone.utc).date())
+        self.assertEqual(result['bot_total'], 25)
+        self.assertEqual(result['event_total'], 0)
+
+    def test_minute_window_expires_without_a_ban(self):
+        for _ in range(25):
+            self.assertFalse(self.guard.check('8.8.8.8', 'client'))
+            self.clock.t += 3
+        self.assertFalse(self.guard.check('8.8.8.8', 'client'))
+        self.assertEqual(self.guard.list_blocks(), [])
+
     def test_three_second_window_and_unblock(self):
         for i in range(10): self.assertFalse(self.guard.check('8.8.8.8', 'client'))
         self.clock.t += 3
