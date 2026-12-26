@@ -9,7 +9,9 @@ export const PASSWORD_TOGGLE_SCRIPT = `(() => {
   toggle.addEventListener('click', () => {
     const show = password.type === 'password';
     password.type = show ? 'text' : 'password';
-    toggle.textContent = show ? 'Скрыть пароль' : 'Показать пароль';
+    const label = show ? 'Скрыть пароль' : 'Показать пароль';
+    toggle.setAttribute('aria-label', label);
+    toggle.setAttribute('title', label);
     toggle.setAttribute('aria-pressed', String(show));
   });
 })();`;

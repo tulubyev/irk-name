@@ -56,7 +56,8 @@ test('password can be shown and hidden without weakening the login CSP or changi
   const response = await app.request('https://irk.name/admin/login');
   const body = await response.text();
   assert.match(body, /id="password" name="password" type="password"/);
-  assert.match(body, /id="show-password"[^>]*type="button"[^>]*hidden/);
+  assert.match(body, /class="password-field"[\s\S]*id="password"[\s\S]*id="show-password"[^>]*type="button"[^>]*hidden[\s\S]*<svg/);
+  assert.doesNotMatch(body, />Показать пароль<\/button>/);
   assert.match(body, /name="code"/);
   const script = body.match(/<script>([\s\S]*?)<\/script>/)?.[1];
   assert.ok(script);
@@ -69,16 +70,16 @@ test('password can be shown and hidden without weakening the login CSP or changi
   let handler = () => {};
   const attrs: Record<string, string> = {};
   const toggle = {
-    hidden: true, textContent: 'Показать пароль',
+    hidden: true,
     addEventListener: (_event: string, fn: () => void) => { handler = fn; },
     setAttribute: (key: string, value: string) => { attrs[key] = value; },
   };
   runInNewContext(script, { document: { getElementById: (id: string) => id === 'password' ? password : toggle } });
   assert.equal(toggle.hidden, false);
   handler(); assert.equal(password.type, 'text'); assert.equal(password.value, 'sample-password');
-  assert.equal(toggle.textContent, 'Скрыть пароль'); assert.equal(attrs['aria-pressed'], 'true');
+  assert.equal(attrs['aria-label'], 'Скрыть пароль'); assert.equal(attrs['title'], 'Скрыть пароль'); assert.equal(attrs['aria-pressed'], 'true');
   handler(); assert.equal(password.type, 'password'); assert.equal(password.value, 'sample-password');
-  assert.equal(toggle.textContent, 'Показать пароль'); assert.equal(attrs['aria-pressed'], 'false');
+  assert.equal(attrs['aria-label'], 'Показать пароль'); assert.equal(attrs['title'], 'Показать пароль'); assert.equal(attrs['aria-pressed'], 'false');
 });
 test('password and fresh OTP create a session, but OTP replay does not', async () => {
   const code = generateTotp(process.env.ADMIN_TOTP_SECRET!);
