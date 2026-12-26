@@ -1,0 +1,8 @@
+# Не включается автоматически. Только для веб-роутеров irk.name.
+services:
+  web:
+    labels:
+      - traefik.http.routers.irkname.middlewares=irkname-rate-limit
+      - traefik.http.routers.irkname-www.middlewares=irkname-rate-limit,irkname-www-redirect
+      - traefik.http.middlewares.irkname-rate-limit.ratelimit.average=${IRK_RATE_AVERAGE:-10}
+      - traefik.http.middlewares.irkname-rate-limit.ratelimit.burst=${IRK_RATE_BURST:-60}
