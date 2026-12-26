@@ -11,6 +11,7 @@ import { loginPage, listPage, editPage, inboxPage, suggestionPage, trafficPage, 
 import * as suggestions from './suggestions';
 import { PASSWORD_TOGGLE_CSP } from './password-toggle';
 import { randomBytes } from 'node:crypto';
+import { isIP } from 'node:net';
 import { mailConfigured, messages, sendReply, syncReplies } from './correspondence';
 
 // strict: false — /admin и /admin/ ведут на одну страницу
@@ -87,6 +88,7 @@ const requireAuth = async (c: Context, next: Next) => {
 app.use('/', requireAuth);
 app.use('/new', requireAuth);
 app.use('/traffic', requireAuth);
+app.use('/traffic/unblock', requireAuth);
 app.use('/p/*', requireAuth);
 app.use('/predlozheniya', requireAuth);
 app.use('/predlozheniya/*', requireAuth);
@@ -128,16 +130,30 @@ app.get('/', async (c) => {
 
 app.get('/traffic', async (c) => {
   if (!config.twoFactor.required) return c.text('Для просмотра статистики требуется включённая двухфакторная защита.', 403);
-  const rawPage = c.req.query('page') ?? '1';
-  const pageNumber = /^[0-9]{1,4}$/.test(rawPage) ? Math.min(3500, Math.max(1, Number(rawPage))) : 1;
+  const readPage = (name: string) => {
+    const raw = c.req.query(name) ?? '1';
+    return /^[0-9]{1,4}$/.test(raw) ? Math.min(3500, Math.max(1, Number(raw))) : 1;
+  };
+  const params = new URLSearchParams({ page: String(readPage('page')), bot_page: String(readPage('bot_page')), search_page: String(readPage('search_page')) });
   try {
-    const response = await fetch(`http://traffic:8089/summary?page=${pageNumber}`, { signal: AbortSignal.timeout(2500) });
+    const response = await fetch(`http://traffic:8089/summary?${params}`, { signal: AbortSignal.timeout(2500) });
     if (!response.ok) throw new Error('unavailable');
     const data = await response.json() as TrafficSummary;
     return c.html(trafficPage(data));
   } catch {
     return c.html(trafficPage(null), 503);
   }
+});
+
+app.post('/traffic/unblock', bodyLimit({ maxSize: 1024, onError: (c) => c.text('Слишком большой запрос', 413) }), async (c) => {
+  if (!config.twoFactor.required) return c.text('Требуется двухфакторная защита.', 403);
+  const body = await c.req.parseBody();
+  if (typeof body.ip !== 'string' || !isIP(body.ip)) return c.text('Неверный IP', 400);
+  try {
+    const response = await fetch('http://traffic:8089/unblock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ip: body.ip }), signal: AbortSignal.timeout(2500) });
+    if (!response.ok) throw new Error('unavailable');
+    return c.redirect('/admin/traffic', 303);
+  } catch { return c.text('Не удалось снять блокировку.', 503); }
 });
 
 const savedMessage = (slug: string) =>
