@@ -59,6 +59,8 @@ test('password can be shown and hidden without weakening the login CSP or changi
   assert.match(body, /class="password-field"[\s\S]*id="password"[\s\S]*id="show-password"[^>]*type="button"[^>]*hidden[\s\S]*<svg/);
   assert.doesNotMatch(body, />Показать пароль<\/button>/);
   assert.match(body, /name="code"/);
+  assert.match(body, /Панель администратора/);
+  assert.doesNotMatch(body, /админка irk\.name|irk\.name · админка/);
   const script = body.match(/<script>([\s\S]*?)<\/script>/)?.[1];
   assert.ok(script);
   const hash = createHash('sha256').update(script).digest('base64');

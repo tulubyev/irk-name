@@ -42,8 +42,8 @@ textarea{min-height:6rem;font-family:ui-monospace,monospace;font-size:.85rem}
 export function page(title: string, body: H, opts: { authed?: boolean } = {}): H {
   return html`<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow"><title>${title} — админка irk.name</title><style>${raw(CSS)}</style></head>
-<body><header><a href="/admin/">irk.name · админка</a><span class="sp"></span>
+<meta name="robots" content="noindex, nofollow"><title>${title} — Панель администратора irk.name</title><style>${raw(CSS)}</style></head>
+<body><header><a href="/admin/">irk.name · Панель администратора</a><span class="sp"></span>
 ${opts.authed ? html`<a href="/admin/predlozheniya">Предложения</a><a href="/admin/traffic">Посещаемость</a><a href="/admin/new">+ Новая запись</a><a href="/" target="_blank" rel="noopener">Сайт ↗</a>
 <form class="inline" method="post" action="/admin/logout"><button>Выйти</button></form>` : ''}
 </header><main>${body}</main></body></html>`;
