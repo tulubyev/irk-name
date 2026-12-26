@@ -26,7 +26,12 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:.4rem .5
 .badge{font-size:.75rem;border-radius:.3rem;padding:.05rem .4rem;white-space:nowrap}.warn{background:var(--warn)}.ok{background:var(--ok)}.arch{background:#e8e4ef}
 form.inline{display:inline}button,.btn{font:inherit;border:1px solid var(--border);background:#fff;border-radius:.4rem;padding:.3rem .7rem;cursor:pointer;color:var(--fg);text-decoration:none;display:inline-block}
 button.primary,.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
-button[hidden]{display:none}.password-toggle{margin-top:.4rem}
+button[hidden]{display:none}
+.password-field{position:relative}
+.password-field #password{padding-right:3rem}
+.password-field .password-toggle{position:absolute;right:.2rem;top:50%;transform:translateY(-50%);width:2.5rem;height:2.5rem;padding:.55rem;border:0;background:transparent;color:var(--muted);line-height:0}
+.password-toggle:hover{color:var(--accent)}.password-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.password-toggle svg{width:100%;height:100%}.password-toggle .eye-slash{display:none}.password-toggle[aria-pressed=true] .eye-slash{display:block}
 label{display:block;font-weight:600;margin:.8rem 0 .2rem}.hint{font-weight:400;color:var(--muted);font-size:.85rem}
 input[type=text],input[type=url],input[type=password],input[type=search],input[type=number],select,textarea{width:100%;font:inherit;padding:.4rem .5rem;border:1px solid var(--border);border-radius:.4rem;background:#fff}
 textarea{min-height:6rem;font-family:ui-monospace,monospace;font-size:.85rem}
@@ -40,8 +45,8 @@ textarea{min-height:6rem;font-family:ui-monospace,monospace;font-size:.85rem}
 export function page(title: string, body: H, opts: { authed?: boolean } = {}): H {
   return html`<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow"><title>${title} — админка irk.name</title><style>${raw(CSS)}</style></head>
-<body><header><a href="/admin/">irk.name · админка</a><span class="sp"></span>
+<meta name="robots" content="noindex, nofollow"><title>${title} — Панель администратора irk.name</title><style>${raw(CSS)}</style></head>
+<body><header><a href="/admin/">irk.name · Панель администратора</a><span class="sp"></span>
 ${opts.authed ? html`<a href="/admin/predlozheniya">Предложения</a><a href="/admin/new">+ Новая запись</a><a href="/" target="_blank" rel="noopener">Сайт ↗</a>
 <form class="inline" method="post" action="/admin/logout"><button>Выйти</button></form>` : ''}
 </header><main>${body}</main></body></html>`;
@@ -51,8 +56,8 @@ export function loginPage(error?: string, requireSecondFactor = false): H {
   return page('Вход', html`<h1>Вход</h1>
 ${error ? html`<p class="msg err">${error}</p>` : ''}
 <form method="post" action="/admin/login" style="max-width:22rem">
-<label for="password">Пароль</label><input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
-<button id="show-password" class="password-toggle" type="button" aria-controls="password" aria-pressed="false" hidden>Показать пароль</button>
+<label for="password">Пароль</label><div class="password-field"><input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+<button id="show-password" class="password-toggle" type="button" aria-controls="password" aria-pressed="false" aria-label="Показать пароль" title="Показать пароль" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M4 4l16 16"/></svg></button></div>
 ${requireSecondFactor ? html`<label for="code">Код из приложения или резервный код</label>
 <input id="code" name="code" type="text" autocomplete="one-time-code" maxlength="80" spellcheck="false" required>
 <p class="hint">Введите шестизначный код из приложения-аутентификатора. Если телефон недоступен, используйте один из резервных кодов.</p>` : ''}
