@@ -76,6 +76,18 @@ class GuardTest(unittest.TestCase):
         self.assertEqual((result['event_total'], result['bot_total'], result['search_total']), (1, 1, 1))
         self.assertEqual(result['normal_daily'][0]['count'], 1)
 
+    def test_scanner_and_search_tables_paginate(self):
+        now = dt.datetime.fromtimestamp(self.clock.t, dt.timezone.utc)
+        with patch.object(collector.report, 'category', return_value='прочие запросы'):
+            for i in range(101):
+                collector.record(self.db, b'x'*32, None, None, '8.8.8.8', 'client', '', now=now, blocked=True)
+        with patch.object(collector.report, 'category', return_value='Google: подтверждён'):
+            for i in range(101):
+                collector.record(self.db, b'x'*32, None, None, '1.1.1.1', 'Googlebot', '', now=now)
+        result = collector.summary(self.db, today=now.date(), bot_page=2, search_page=2)
+        self.assertEqual((result['bot_total'], len(result['bot_events']), result['bot_page']), (101, 1, 2))
+        self.assertEqual((result['search_total'], len(result['search_events']), result['search_page']), (101, 1, 2))
+
     def test_confirmed_crawler_exempt_but_spoof_is_not(self):
         self.guard.verifier = lambda ip, provider: ip == '8.8.8.8'
         self.guard.verified('8.8.8.8', 'Googlebot/2.1')

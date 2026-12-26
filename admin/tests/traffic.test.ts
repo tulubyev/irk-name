@@ -44,7 +44,7 @@ test('unblock requires second factor and forwards only a valid IP', async () => 
 
 test('statistics render bounded scroll areas and escape labels', async () => {
   const html = String(await trafficPage({ days: 30, since: '2026-12-01', requests: 3, retention_days: 30,
-    categories: { '<script>': 3 }, countries: {}, cities: {}, networks: {}, persons: {}, daily_unique_ips: [], detail_days: 7, detail_limit: 50000, event_page: 1, event_total: 1, bot_total: 0, bot_events: [], search_total: 0, search_events: [], normal_countries: {}, normal_networks: {}, normal_daily: [], blocks: [], events: [{ at: '2026-12-26', ip: '192.0.2.1', url: '/?x=<script>', referer: '<script>', agent: 'test', category: 'прочие', country: 'RU', network: 'test' }] }));
+    categories: { '<script>': 3 }, countries: {}, cities: {}, networks: {}, persons: {}, daily_unique_ips: [], detail_days: 7, detail_limit: 50000, event_page: 1, event_total: 1, bot_total: 0, bot_page: 1, bot_events: [], search_total: 0, search_page: 1, search_events: [], normal_countries: {}, normal_networks: {}, normal_daily: [], blocks: [], events: [{ at: '2026-12-26', ip: '192.0.2.1', url: '/?x=<script>', referer: '<script>', agent: 'test', category: 'прочие', country: 'RU', network: 'test' }] }));
   assert.match(html, /traffic-scroll/);
   assert.match(html, /max-height:17rem;overflow:auto/);
   assert.match(html, /&lt;script&gt;/);
