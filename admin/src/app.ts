@@ -11,6 +11,7 @@ import { loginPage, listPage, editPage, inboxPage, suggestionPage, trafficPage, 
 import * as suggestions from './suggestions';
 import { PASSWORD_TOGGLE_CSP } from './password-toggle';
 import { randomBytes } from 'node:crypto';
+import { isIP } from 'node:net';
 import { mailConfigured, messages, sendReply, syncReplies } from './correspondence';
 
 // strict: false — /admin и /admin/ ведут на одну страницу
@@ -87,6 +88,7 @@ const requireAuth = async (c: Context, next: Next) => {
 app.use('/', requireAuth);
 app.use('/new', requireAuth);
 app.use('/traffic', requireAuth);
+app.use('/traffic/unblock', requireAuth);
 app.use('/p/*', requireAuth);
 app.use('/predlozheniya', requireAuth);
 app.use('/predlozheniya/*', requireAuth);
@@ -138,6 +140,17 @@ app.get('/traffic', async (c) => {
   } catch {
     return c.html(trafficPage(null), 503);
   }
+});
+
+app.post('/traffic/unblock', bodyLimit({ maxSize: 1024, onError: (c) => c.text('Слишком большой запрос', 413) }), async (c) => {
+  if (!config.twoFactor.required) return c.text('Требуется двухфакторная защита.', 403);
+  const body = await c.req.parseBody();
+  if (typeof body.ip !== 'string' || !isIP(body.ip)) return c.text('Неверный IP', 400);
+  try {
+    const response = await fetch('http://traffic:8089/unblock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ip: body.ip }), signal: AbortSignal.timeout(2500) });
+    if (!response.ok) throw new Error('unavailable');
+    return c.redirect('/admin/traffic', 303);
+  } catch { return c.text('Не удалось снять блокировку.', 503); }
 });
 
 const savedMessage = (slug: string) =>

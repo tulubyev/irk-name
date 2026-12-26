@@ -19,15 +19,24 @@ test('statistics refuse access if second factor is disabled', async () => {
   assert.equal(r.status, 403);
 });
 
+test('unblock requires authentication and rejects cross-origin requests', async () => {
+  const url = 'https://irk.name/admin/traffic/unblock';
+  const request = (origin: string) => app.request(url, { method: 'POST', headers: { origin }, body: new URLSearchParams({ ip: '192.0.2.1' }) });
+  assert.equal((await request('https://irk.name')).status, 302);
+  assert.equal((await request('https://example.org')).status, 403);
+});
+
 test('statistics render bounded scroll areas and escape labels', async () => {
   const html = String(await trafficPage({ days: 30, since: '2026-12-01', requests: 3, retention_days: 30,
-    categories: { '<script>': 3 }, countries: {}, cities: {}, networks: {}, persons: {}, daily_unique_ips: [], detail_days: 7, detail_limit: 50000, event_page: 1, event_total: 1, events: [{ at: '2026-12-26', ip: '192.0.2.1', url: '/?x=<script>', referer: '<script>', agent: 'test', category: 'прочие', country: 'RU', network: 'test' }] }));
+    categories: { '<script>': 3 }, countries: {}, cities: {}, networks: {}, persons: {}, daily_unique_ips: [], detail_days: 7, detail_limit: 50000, event_page: 1, event_total: 1, bot_total: 0, bot_events: [], search_total: 0, search_events: [], normal_countries: {}, normal_networks: {}, normal_daily: [], blocks: [], events: [{ at: '2026-12-26', ip: '192.0.2.1', url: '/?x=<script>', referer: '<script>', agent: 'test', category: 'прочие', country: 'RU', network: 'test' }] }));
   assert.match(html, /traffic-scroll/);
   assert.match(html, /max-height:17rem;overflow:auto/);
   assert.match(html, /&lt;script&gt;/);
   assert.doesNotMatch(html, /<script>/);
   assert.match(html, /разные IP/i);
   assert.match(html, /Источник перехода/);
+  assert.match(html, /Боты и сканеры/);
+  assert.match(html, /Список блокировок/);
   assert.match(html, /192\.0\.2\.1/);
   assert.doesNotMatch(html, /<script>/);
 });
