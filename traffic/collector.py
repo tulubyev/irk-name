@@ -11,6 +11,7 @@ import re
 import secrets
 import sqlite3
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -151,10 +152,19 @@ def open_geoip(name):
         return None
 
 
+def refresh_dns_cache(last, now):
+    if now - last >= 60:
+        report.verify.cache_clear()
+        return now
+    return last
+
+
 def worker(path, secret):
     db = init_db(path)
     citydb, asndb = open_geoip('City'), open_geoip('ASN')
+    last_dns_refresh = time.monotonic()
     while True:
+        last_dns_refresh = refresh_dns_cache(last_dns_refresh, time.monotonic())
         try:
             item = QUEUE.get(timeout=60)
         except queue.Empty:

@@ -20,6 +20,13 @@ class CollectorTest(unittest.TestCase):
     def tearDown(self):
         self.db.close()
         self.temp.cleanup()
+    def test_dns_result_cache_is_refreshed(self):
+        with patch.object(collector.report.verify, 'cache_clear') as clear:
+            self.assertEqual(collector.refresh_dns_cache(100, 159), 100)
+            clear.assert_not_called()
+            self.assertEqual(collector.refresh_dns_cache(100, 160), 160)
+            clear.assert_called_once()
+
     def test_only_last_forwarded_address_is_used(self):
         self.assertEqual(collector.client_ip('192.0.2.1, 2001:db8::1'), '2001:db8::1')
         self.assertIsNone(collector.client_ip('192.0.2.1, invalid'))
