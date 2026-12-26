@@ -7,6 +7,7 @@ process.env.ADMIN_STORE = 'fs';
 const { trafficPage } = await import('../src/views');
 const { app } = await import('../src/app');
 const { createSession } = await import('../src/auth');
+const { config } = await import('../src/config');
 
 test('statistics require an authenticated admin session', async () => {
   const r = await app.request('https://irk.name/admin/traffic');
@@ -24,6 +25,21 @@ test('unblock requires authentication and rejects cross-origin requests', async 
   const request = (origin: string) => app.request(url, { method: 'POST', headers: { origin }, body: new URLSearchParams({ ip: '192.0.2.1' }) });
   assert.equal((await request('https://irk.name')).status, 302);
   assert.equal((await request('https://example.org')).status, 403);
+});
+
+test('unblock requires second factor and forwards only a valid IP', async () => {
+  const before = config.twoFactor.required;
+  const originalFetch = globalThis.fetch;
+  let received = '';
+  config.twoFactor.required = true;
+  globalThis.fetch = async (_url, init) => { received = String(init?.body ?? ''); return new Response(null, { status: 204 }); };
+  try {
+    const request = (ip: string) => app.request('https://irk.name/admin/traffic/unblock', { method: 'POST', headers: { origin: 'https://irk.name', cookie: `irkadmin=${createSession()}` }, body: new URLSearchParams({ ip }) });
+    assert.equal((await request('not-an-ip')).status, 400);
+    assert.equal(received, '');
+    assert.equal((await request('192.0.2.1')).status, 303);
+    assert.deepEqual(JSON.parse(received), { ip: '192.0.2.1' });
+  } finally { config.twoFactor.required = before; globalThis.fetch = originalFetch; }
 });
 
 test('statistics render bounded scroll areas and escape labels', async () => {
