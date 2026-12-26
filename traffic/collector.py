@@ -126,17 +126,18 @@ def summary(db, days=30, today=None, page=1):
         counts[kind][label] = n
     daily = db.execute('SELECT day,COUNT(*) FROM unique_ips WHERE day>=? GROUP BY day ORDER BY day DESC', (since,)).fetchall()
     page = max(1, min(3500, page))
-    ordinary = "is_bot=0 AND category NOT IN ('Google: подтверждён', 'Яндекс: подтверждён')"
+    ordinary = "is_bot=0 AND category NOT IN ('Google: подтверждён', 'Яндекс: подтверждён', 'Google: не подтверждён', 'Яндекс: не подтверждён', 'другие автоматические клиенты (по User-Agent)')"
+    suspicious = "is_bot=1 OR (is_bot=0 AND category IN ('Google: не подтверждён', 'Яндекс: не подтверждён', 'другие автоматические клиенты (по User-Agent)'))"
     verified = "is_bot=0 AND category IN ('Google: подтверждён', 'Яндекс: подтверждён')"
     event_total = db.execute('SELECT COUNT(*) FROM events WHERE ' + ordinary).fetchone()[0]
-    bot_total = db.execute('SELECT COUNT(*) FROM events WHERE is_bot=1').fetchone()[0]
+    bot_total = db.execute('SELECT COUNT(*) FROM events WHERE ' + suspicious).fetchone()[0]
     events = db.execute('SELECT at,ip,url,referer,agent,category,country,network FROM events WHERE ' + ordinary + ' ORDER BY id DESC LIMIT 100 OFFSET ?', ((page - 1) * 100,)).fetchall()
     search_events = db.execute('SELECT at,ip,url,referer,agent,category,country,network FROM events WHERE ' + verified + ' ORDER BY id DESC LIMIT 100').fetchall()
     search_total = db.execute('SELECT COUNT(*) FROM events WHERE ' + verified).fetchone()[0]
     normal_countries = dict(db.execute('SELECT country,COUNT(*) FROM events WHERE ' + ordinary + ' GROUP BY country ORDER BY COUNT(*) DESC LIMIT 100'))
     normal_networks = dict(db.execute('SELECT network,COUNT(*) FROM events WHERE ' + ordinary + ' GROUP BY network ORDER BY COUNT(*) DESC LIMIT 100'))
     normal_daily = [{'day': d, 'count': n} for d, n in db.execute("SELECT day,COUNT(DISTINCT ip) FROM events WHERE " + ordinary + " AND ip != '' GROUP BY day ORDER BY day DESC")]
-    bot_events = db.execute('SELECT at,ip,url,referer,agent,category,country,network FROM events WHERE is_bot=1 ORDER BY id DESC LIMIT 100').fetchall()
+    bot_events = db.execute('SELECT at,ip,url,referer,agent,category,country,network FROM events WHERE ' + suspicious + ' ORDER BY id DESC LIMIT 100').fetchall()
     event_keys = ('at', 'ip', 'url', 'referer', 'agent', 'category', 'country', 'network')
     return {'events': [dict(zip(event_keys, event)) for event in events], 'bot_events': [dict(zip(event_keys, event)) for event in bot_events], 'bot_total': bot_total, 'search_events': [dict(zip(event_keys, event)) for event in search_events], 'search_total': search_total, 'normal_countries': normal_countries, 'normal_networks': normal_networks, 'normal_daily': normal_daily, 'blocks': GUARD.list_blocks() if GUARD else [], 'event_total': event_total, 'event_page': page, 'detail_days': DETAIL_DAYS, 'detail_limit': MAX_EVENTS_PER_DAY, 'days': days, 'since': since, 'requests': counts['total'].get('requests', 0), 'categories': counts['category'], 'countries': counts['country'], 'cities': counts['city'], 'networks': counts['network'], 'persons': counts['person'], 'daily_unique_ips': [{'day': d, 'count': n} for d, n in daily], 'retention_days': RETENTION_DAYS}
 

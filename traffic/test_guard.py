@@ -66,6 +66,16 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(data['events'][0]['ip'], '8.8.8.8')
         self.assertEqual(data['bot_events'][0]['ip'], '1.1.1.1')
 
+    def test_known_robots_and_search_are_separated_from_other_clients(self):
+        now = dt.datetime.fromtimestamp(self.clock.t, dt.timezone.utc)
+        labels = ['прочие запросы', 'другие автоматические клиенты (по User-Agent)', 'Google: подтверждён']
+        with patch.object(collector.report, 'category', side_effect=labels):
+            for i in range(3):
+                collector.record(self.db, b'x'*32, None, None, f'192.0.2.{i+1}', 'client', '', now=now)
+        result = collector.summary(self.db, today=now.date())
+        self.assertEqual((result['event_total'], result['bot_total'], result['search_total']), (1, 1, 1))
+        self.assertEqual(result['normal_daily'][0]['count'], 1)
+
     def test_confirmed_crawler_exempt_but_spoof_is_not(self):
         self.guard.verifier = lambda ip, provider: ip == '8.8.8.8'
         self.guard.verified('8.8.8.8', 'Googlebot/2.1')
