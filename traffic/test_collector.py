@@ -49,6 +49,29 @@ class CollectorTest(unittest.TestCase):
             collector.record(self.db, self.secret, None, None, '1.1.1.1', '-', '', now=self.date)
         self.assertEqual(self.db.execute('select count(*) from unique_ips').fetchone()[0], 1)
         self.assertEqual(collector.summary(self.db, today=self.date.date())['requests'], 1)
+    def test_aggregate_periods_keep_history_without_old_ip_details(self):
+        with patch.object(collector.report, 'category', return_value='прочие запросы'):
+            for days_ago in (400, 200, 100, 50, 0):
+                collector.record(self.db, self.secret, None, None, '8.8.8.8', 'client', 'person-one', now=self.date - dt.timedelta(days=days_ago))
+        today = self.date.date()
+        totals = {period: collector.summary(self.db, today=today, period=period)['requests'] for period in ('30d', '3m', '6m', '12m', 'all')}
+        self.assertEqual(totals, {'30d': 1, '3m': 2, '6m': 3, '12m': 4, 'all': 5})
+        self.assertEqual(self.db.execute('select count(*) from unique_ips').fetchone()[0], 1)
+        self.assertEqual(self.db.execute('select count(*) from events').fetchone()[0], 1)
+        self.assertEqual(collector.summary(self.db, today=today, period='all')['first_day'], (today - dt.timedelta(days=400)).isoformat())
+
+    def test_person_label_growth_is_bounded_without_losing_existing_counts(self):
+        with patch.object(collector, 'MAX_PERSON_LABELS_PER_DAY', 2), patch.object(collector.report, 'category', return_value='прочие запросы'):
+            for name in ('one', 'two', 'one', 'three'):
+                collector.record(self.db, self.secret, None, None, '8.8.8.8', 'client', name, now=self.date)
+        out = collector.summary(self.db, today=self.date.date())
+        self.assertEqual(out['persons'], {'one': 2, 'two': 1})
+        self.assertEqual(self.db.execute("SELECT n FROM counts WHERE kind='person_overflow'").fetchone()[0], 1)
+
+    def test_calendar_month_clamps_end_of_month(self):
+        self.assertEqual(collector.period_start(dt.date(2028, 5, 31), '3m'), '2028-02-29')
+        self.assertEqual(collector.period_start(dt.date(2027, 5, 31), '3m'), '2027-02-28')
+
     def test_event_details_and_seven_day_expiry(self):
         with patch.object(collector.report, 'category', return_value='прочие запросы'):
             collector.record(self.db, self.secret, None, None, '8.8.8.8', 'client', 'person-one', '/persona/person-one/?q=x', 'https://example.org/search?q=x', self.date)

@@ -20,6 +20,8 @@ interface Props {
   fullTitle?: string;
   /** Не индексировать страницу (служебные страницы) */
   noindex?: boolean;
+  /** Не подключать аналитику на странице с контактными данными. */
+  disableAnalytics?: boolean;
 }
 const {
   title,
@@ -29,6 +31,7 @@ const {
   jsonLd,
   fullTitle: fullTitleProp,
   noindex = false,
+  disableAnalytics = false,
 } = Astro.props;
 const canonical = new URL(Astro.url.pathname, SITE).href;
 const fullTitle = fullTitleProp ?? (Astro.url.pathname === '/' ? title : `${title} — ${BRAND}`);
@@ -74,7 +77,7 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
     {jsonLdBlocks.map((b) => <script type="application/ld+json" set:html={serializeJsonLd(b)} />)}
-    {METRIKA_ID && <script is:inline set:html={metrikaScript} />}
+    {METRIKA_ID && !disableAnalytics && <script is:inline set:html={metrikaScript} />}
     <script is:inline>
       (function () {
         try {
@@ -112,7 +115,7 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
         </nav>
       </div>
     </footer>
-    {METRIKA_ID && (
+    {METRIKA_ID && !disableAnalytics && (
       <div class="cookie-note" id="cookie-note" role="region" aria-label="Уведомление о cookie" hidden>
         <p>Сайт использует Яндекс.Метрику (файлы cookie) для анонимной статистики посещений. Запись действий посетителей не ведётся. <a href="/politika-konfidencialnosti/">Подробнее</a></p>
         <button type="button" id="cookie-ok">Понятно</button>
@@ -125,7 +128,7 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
         try { localStorage.setItem('theme', next); } catch (e) {}
       });
     </script>
-    {METRIKA_ID && (
+    {METRIKA_ID && !disableAnalytics && (
       <script is:inline>
         (function () {
           var box = document.getElementById('cookie-note');

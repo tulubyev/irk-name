@@ -1,0 +1,67 @@
+---
+import Base from '../../layouts/Base.astro';
+---
+<Base title="Регистрация по телефону" description="Регистрация для заявителей биографий на irk.name." noindex={true} disableAnalytics={true}>
+  <article class="prose">
+    <h1>Регистрация по телефону</h1>
+    <p>Подтвердите российский мобильный номер кодом из SMS. Он понадобится для связи и доступа к будущим заявкам. Регистрация не означает оплату или публикацию биографии.</p>
+    <p id="status" role="status" aria-live="polite">Проверяем доступность регистрации…</p>
+  </article>
+  <form class="suggest-form" id="phone-form" hidden>
+    <fieldset><legend>Номер телефона</legend>
+      <label for="phone">Мобильный телефон</label>
+      <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+7 999 123-45-67" maxlength="30" required />
+      <label class="consent"><input name="consent" type="checkbox" required /><span>Даю согласие на обработку номера телефона для регистрации, подтверждения номера и доступа к учётной записи в соответствии с <a href="/personalnye-dannye/">политикой обработки персональных данных</a>.</span></label>
+      <p><button class="submit" type="submit">Получить код</button></p>
+    </fieldset>
+  </form>
+  <form class="suggest-form" id="code-form" hidden>
+    <fieldset><legend>Подтверждение</legend>
+      <label for="code">Код из SMS</label><input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+      <p class="hint">Код действует пять минут. После нескольких неверных попыток запросите новый.</p>
+      <p><button class="submit" type="submit">Подтвердить</button></p>
+    </fieldset>
+  </form>
+  <p><button id="logout" type="button" hidden>Выйти</button></p>
+  <noscript>Для подтверждения телефона нужен JavaScript.</noscript>
+  <script is:inline>
+    (() => {
+      const base = '/api/suggest/registration/';
+      const status = document.getElementById('status');
+      const phoneForm = document.getElementById('phone-form');
+      const codeForm = document.getElementById('code-form');
+      const logout = document.getElementById('logout');
+      let challenge = '';
+      const show = (text) => { status.textContent = text; };
+      async function post(path, values) {
+        const response = await fetch(base + path, { method: 'POST', body: new URLSearchParams(values) });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'unavailable');
+        return data;
+      }
+      async function refresh() {
+        const response = await fetch(base + 'me', { cache: 'no-store' });
+        if (!response.ok) throw new Error('disabled');
+        const data = await response.json();
+        phoneForm.hidden = !!data.phone; codeForm.hidden = true; logout.hidden = !data.phone;
+        show(data.phone ? 'Номер подтверждён: +' + data.phone : 'Введите номер телефона для получения кода.');
+      }
+      function error(e) {
+        const messages = { invalid: 'Проверьте номер или код и попробуйте ещё раз.', limit: 'Слишком много запросов. Попробуйте позже.', disabled: 'Регистрация пока не подключена.', unavailable: 'Не удалось отправить код. Попробуйте позже.' };
+        show(messages[e.message] || 'Сервис временно недоступен. Попробуйте позже.');
+      }
+      phoneForm.addEventListener('submit', async (event) => {
+        event.preventDefault(); const button = phoneForm.querySelector('button'); button.disabled = true;
+        try { const data = await post('send', { phone: phoneForm.elements.phone.value, consent: 'yes' }); challenge = data.challenge; codeForm.hidden = false; show('Код отправлен. Введите его ниже.'); }
+        catch (e) { error(e); } finally { button.disabled = false; }
+      });
+      codeForm.addEventListener('submit', async (event) => {
+        event.preventDefault(); const button = codeForm.querySelector('button'); button.disabled = true;
+        try { await post('verify', { challenge, code: codeForm.elements.code.value }); challenge = ''; await refresh(); }
+        catch (e) { error(e); } finally { button.disabled = false; }
+      });
+      logout.addEventListener('click', async () => { try { await post('logout', {}); await refresh(); } catch (e) { error(e); } });
+      refresh().catch(error);
+    })();
+  </script>
+</Base>

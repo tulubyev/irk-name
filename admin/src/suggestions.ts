@@ -23,6 +23,7 @@ export interface Suggestion {
   senderEmail: string;
   senderPhone?: string;
   senderPhoneVerified?: true;
+  paidInterest?: true;
   consent: true;
   /** Редакция политики, на которую дано согласие */
   consentPolicy: string;
@@ -64,8 +65,9 @@ export function validate(form: Record<string, unknown>, verifiedPhone?: string):
     if (!phone || phone !== verifiedPhone) errors.push('Телефон: требуется подтверждение по SMS');
     else out.senderPhone = phone;
   }
+  if (form.paidInterest !== undefined && form.paidInterest !== '' && form.paidInterest !== 'on' && form.paidInterest !== 'yes') errors.push('Некорректный вариант предложения');
   if (form.consent !== 'on' && form.consent !== 'yes') errors.push('Нужно согласие на обработку персональных данных');
-  return errors.length ? { ok: false, errors } : { ok: true, data: { ...out, ...(out.senderPhone ? { senderPhoneVerified: true as const } : {}), consent: true, consentPolicy: `/personalnye-dannye/, редакция от ${LEGAL_DATE}` } };
+  return errors.length ? { ok: false, errors } : { ok: true, data: { ...out, ...(out.senderPhone ? { senderPhoneVerified: true as const } : {}), ...(form.paidInterest === 'on' || form.paidInterest === 'yes' ? { paidInterest: true as const } : {}), consent: true, consentPolicy: `/personalnye-dannye/, редакция от ${LEGAL_DATE}` } };
 }
 
 export async function save(data: Omit<Suggestion, 'id' | 'createdAt'>): Promise<string> {

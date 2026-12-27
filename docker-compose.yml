@@ -9,6 +9,7 @@ services:
         PUBLIC_CDN_URL: ${PUBLIC_CDN_URL:-https://cdn.irk.name}
         PUBLIC_YANDEX_VERIFICATION: ${PUBLIC_YANDEX_VERIFICATION:-}
         PUBLIC_GOOGLE_SITE_VERIFICATION: ${PUBLIC_GOOGLE_SITE_VERIFICATION:-}
+        PUBLIC_PAID_BIO_ENABLED: ${PUBLIC_PAID_BIO_ENABLED:-false}
     image: irk-name-web:latest
     restart: unless-stopped
     networks: [traefik, traffic-internal]
@@ -51,6 +52,13 @@ services:
       ADMIN_TOTP_SECRET: ${ADMIN_TOTP_SECRET:-}
       ADMIN_RECOVERY_HASHES: ${ADMIN_RECOVERY_HASHES:-}
       ADMIN_AUTH_DIR: /data/auth
+      SMS_RU_API_ID: ${SMS_RU_API_ID:-}
+      SMS_RU_SENDER: ${SMS_RU_SENDER:-}
+      BILLING_DATA_DIR: /data/billing
+      YOOKASSA_TEST_ENABLED: ${YOOKASSA_TEST_ENABLED:-false}
+      YOOKASSA_TEST_SHOP_ID: ${YOOKASSA_TEST_SHOP_ID:-}
+      YOOKASSA_TEST_SECRET_KEY: ${YOOKASSA_TEST_SECRET_KEY:-}
+      REGISTRATION_DATA_DIR: /data/registration
       MAIL_ENABLED: ${MAIL_ENABLED:-false}
       MAIL_FROM: ${MAIL_FROM:-}
       MAIL_SMTP_HOST: ${MAIL_SMTP_HOST:-}
@@ -77,6 +85,8 @@ services:
     volumes:
       - suggestions:/data/suggestions
       - admin-auth:/data/auth
+      - billing:/data/billing
+      - registration:/data/registration:ro
       - ./media:/data/media
     labels:
       - traefik.enable=true
@@ -123,11 +133,15 @@ services:
       SUGGEST_PHONE_ENABLED: ${SUGGEST_PHONE_ENABLED:-false}
       SUGGEST_PHONE_SECRET: ${SUGGEST_PHONE_SECRET:-}
       SUGGEST_PHONE_DATA_DIR: /data/suggestion-phone
+      PHONE_REGISTRATION_ENABLED: ${PHONE_REGISTRATION_ENABLED:-false}
+      PHONE_REGISTRATION_SECRET: ${PHONE_REGISTRATION_SECRET:-}
+      REGISTRATION_DATA_DIR: /data/registration
       SMS_RU_API_ID: ${SMS_RU_API_ID:-}
       SMS_RU_SENDER: ${SMS_RU_SENDER:-}
     volumes:
       - suggestions:/data/suggestions
       - suggestion-phone:/data/suggestion-phone
+      - registration:/data/registration
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3001/api/suggest/healthz"]
       interval: 30s
@@ -145,6 +159,8 @@ services:
       - traefik.http.services.irkname-forms.loadbalancer.server.port=3001
 
 volumes:
+  billing:
+  registration:
   traffic-data:
   suggestion-phone:
   admin-auth:

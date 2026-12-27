@@ -7,10 +7,13 @@ import { verifyPassword, createSession, verifySession, SESSION_COOKIE, isLocked,
 import { store, ConflictError } from './store';
 import { schema, parse, serialize, fromForm, issuesToText, newUploadsFromForm, arrangeImages, SLUG_RE, type ImgRow } from './person';
 import { media, processImage, type ProcessedImage } from './media';
-import { loginPage, listPage, editPage, inboxPage, suggestionPage, trafficPage, type TrafficSummary, type Row } from './views';
+import { loginPage, listPage, editPage, inboxPage, suggestionPage, trafficPage, billingPage, customersPage, customerPage, testPaymentsPage, type TrafficSummary, type Row } from './views';
 import * as suggestions from './suggestions';
 import { PASSWORD_TOGGLE_CSP } from './password-toggle';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { createTestPayment, refreshTestPayment, testSettings, isConfigured } from './yookassa-test';
+import { normalizeRussianPhone, sendSmsCode } from './sms-ru';
+import { billingDb, registeredPhones, validSlug } from './billing-db';
 import { isIP } from 'node:net';
 import { mailConfigured, messages, sendReply, syncReplies } from './correspondence';
 
@@ -89,9 +92,70 @@ app.use('/', requireAuth);
 app.use('/new', requireAuth);
 app.use('/traffic', requireAuth);
 app.use('/traffic/unblock', requireAuth);
+app.use('/billing', requireAuth);
+app.use('/billing/*', requireAuth);
+app.use('/billing', async (c, next) => { if (!config.twoFactor.required) return c.text('Раздел доступен только при включённой 2FA.', 403); await next(); });
+app.use('/billing/*', async (c, next) => { if (!config.twoFactor.required) return c.text('Раздел доступен только при включённой 2FA.', 403); await next(); });
 app.use('/p/*', requireAuth);
 app.use('/predlozheniya', requireAuth);
 app.use('/predlozheniya/*', requireAuth);
+
+const smsTestAttempts: number[] = [];
+app.get('/billing', (c) => c.html(billingPage(Boolean(process.env.SMS_RU_API_ID), c.req.query('sms'))));
+app.get('/billing/customers', (c) => c.html(customersPage(billingDb().list(), registeredPhones())));
+app.get('/billing/customers/new', (c) => c.html(customerPage(undefined, c.req.query('phone') ?? '')));
+app.get('/billing/customers/:id', (c) => {
+  const id = Number(c.req.param('id'));
+  const customer = Number.isSafeInteger(id) && id > 0 ? billingDb().get(id) : undefined;
+  return customer ? c.html(customerPage(customer)) : c.notFound();
+});
+app.post('/billing/customers/save', bodyLimit({ maxSize: 8192 }), async (c) => {
+  const form = await c.req.parseBody();
+  const val = (key: string) => typeof form[key] === 'string' ? (form[key] as string).trim() : '';
+  const id = val('id') ? Number(val('id')) : undefined;
+  const personSlug = val('personSlug');
+  if (personSlug && (!validSlug(personSlug) || !(await store.get(personSlug)))) return c.text('Карточка не найдена.', 400);
+  try {
+    billingDb().save({ id, name: val('name'), phone: val('phone'), personSlug, note: val('note'), periodStart: val('periodStart'), periodEnd: val('periodEnd') });
+    return c.redirect('/admin/billing/customers', 303);
+  } catch { return c.text('Проверьте данные и даты.', 400); }
+});
+app.get('/billing/customers/:id/payments', (c) => {
+  const id = Number(c.req.param('id'));
+  const customer = Number.isSafeInteger(id) && id > 0 ? billingDb().get(id) : undefined;
+  if (!customer) return c.notFound();
+  return c.html(testPaymentsPage(customer, billingDb().payments(id), isConfigured(testSettings()), randomUUID(), randomUUID(), c.req.query('payment')));
+});
+app.post('/billing/customers/:id/payments/create', bodyLimit({ maxSize: 1024 }), async (c) => {
+  const id = Number(c.req.param('id'));
+  if (!Number.isSafeInteger(id) || id < 1 || !billingDb().get(id)) return c.notFound();
+  const body = await c.req.parseBody();
+  if ((body.purpose !== 'first' && body.purpose !== 'renewal') || typeof body.requestId !== 'string') return c.text('Некорректные данные.', 400);
+  try { await createTestPayment(billingDb(), id, body.purpose, body.requestId, testSettings()); return c.redirect(`/admin/billing/customers/${id}/payments?payment=ready`, 303); }
+  catch (error) { const result = error instanceof Error && error.message === 'manual_reconciliation' ? 'reconcile' : 'unavailable'; return c.redirect(`/admin/billing/customers/${id}/payments?payment=${result}`, 303); }
+});
+app.post('/billing/customers/:id/payments/:paymentId/refresh', bodyLimit({ maxSize: 1024 }), async (c) => {
+  const id = Number(c.req.param('id')), paymentId = Number(c.req.param('paymentId'));
+  if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(paymentId) || paymentId < 1 || !billingDb().get(id)) return c.notFound();
+  try { await refreshTestPayment(billingDb(), id, paymentId, testSettings()); return c.redirect(`/admin/billing/customers/${id}/payments?payment=refreshed`, 303); }
+  catch { return c.redirect(`/admin/billing/customers/${id}/payments?payment=unavailable`, 303); }
+});
+app.post('/billing/sms-test', bodyLimit({ maxSize: 1024 }), async (c) => {
+  if (!process.env.SMS_RU_API_ID) return c.redirect('/admin/billing?sms=unconfigured', 303);
+  const now = Date.now();
+  while (smsTestAttempts.length && smsTestAttempts[0] <= now - 3600_000) smsTestAttempts.shift();
+  if (smsTestAttempts.length >= 5) return c.redirect('/admin/billing?sms=limit', 303);
+  const data = await c.req.parseBody();
+  const phone = typeof data.phone === 'string' ? normalizeRussianPhone(data.phone) : null;
+  if (!phone) return c.redirect('/admin/billing?sms=invalid', 303);
+  smsTestAttempts.push(now);
+  try {
+    await sendSmsCode({ apiId: process.env.SMS_RU_API_ID, sender: process.env.SMS_RU_SENDER || undefined, test: true }, phone, String(randomInt(100000, 1000000)), clientIp(c));
+    return c.redirect('/admin/billing?sms=ok', 303);
+  } catch {
+    return c.redirect('/admin/billing?sms=error', 303);
+  }
+});
 
 // Кэш разобранных файлов по sha: повторно скачиваются только изменённые.
 const cache = new Map<string, Row>();
@@ -134,7 +198,9 @@ app.get('/traffic', async (c) => {
     const raw = c.req.query(name) ?? '1';
     return /^[0-9]{1,4}$/.test(raw) ? Math.min(3500, Math.max(1, Number(raw))) : 1;
   };
-  const params = new URLSearchParams({ page: String(readPage('page')), bot_page: String(readPage('bot_page')), search_page: String(readPage('search_page')) });
+  const selectedPeriod = c.req.query('period') ?? '30d';
+  const period = ['30d', '3m', '6m', '12m', 'all'].includes(selectedPeriod) ? selectedPeriod : '30d';
+  const params = new URLSearchParams({ period, page: String(readPage('page')), bot_page: String(readPage('bot_page')), search_page: String(readPage('search_page')) });
   try {
     const response = await fetch(`http://traffic:8089/summary?${params}`, { signal: AbortSignal.timeout(2500) });
     if (!response.ok) throw new Error('unavailable');

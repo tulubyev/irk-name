@@ -6,6 +6,7 @@ import { mediaUrl, sizedKey, media } from './media';
 import { FIELDS, RETENTION_DAYS, type Suggestion } from './suggestions';
 import { PASSWORD_TOGGLE_SCRIPT } from './password-toggle';
 import type { Message } from './correspondence';
+import { FIRST_YEAR_RUB, RENEWAL_RUB, type Customer, type TestPayment } from './billing-db';
 
 type H = HtmlEscapedString | Promise<HtmlEscapedString>;
 
@@ -44,7 +45,7 @@ export function page(title: string, body: H, opts: { authed?: boolean } = {}): H
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow"><title>${title} — Панель администратора irk.name</title><style>${raw(CSS)}</style></head>
 <body><header><a href="/admin/">irk.name · Панель администратора</a><span class="sp"></span>
-${opts.authed ? html`<a href="/admin/predlozheniya">Предложения</a><a href="/admin/traffic">Посещаемость</a><a href="/admin/new">+ Новая запись</a><a href="/" target="_blank" rel="noopener">Сайт ↗</a>
+${opts.authed ? html`<a href="/admin/predlozheniya">Предложения</a><a href="/admin/traffic">Посещаемость</a><a href="/admin/billing">Платные биографии</a><a href="/admin/new">+ Новая запись</a><a href="/" target="_blank" rel="noopener">Сайт ↗</a>
 <form class="inline" method="post" action="/admin/logout"><button>Выйти</button></form>` : ''}
 </header><main>${body}</main></body></html>`;
 }
@@ -198,7 +199,7 @@ export function suggestionPage(s: Suggestion, mail: Message[] = [], mailEnabled 
     syncerror: 'Не удалось проверить почтовый ящик.', error: 'Не удалось выполнить операцию. Попробуйте позже.',
   };
   return page(s.personName, html`<p><a href="/admin/predlozheniya">← Все предложения</a></p>
-<h1>${s.personName}</h1><p class="muted">Получено ${fmtDate(s.createdAt)}</p>
+<h1>${s.personName}</h1><p class="muted">Получено ${fmtDate(s.createdAt)}</p>${s.paidInterest ? html`<p class="msg warn">Заявителя интересует платная подготовка биографии. Это не оплата и не решение редакции.</p>` : ''}
 <table>${rows.map((k) => html`<tr><th style="width:12rem">${FIELDS[k][0]}</th><td style="white-space:pre-wrap">${s[k]}</td></tr>`)}</table>
 <h2>Телефон для связи</h2>
 <table><tr><th style="width:12rem">Телефон</th><td>${s.senderPhone || 'Не указан'}</td></tr>
@@ -219,7 +220,7 @@ ${!s.senderEmail ? html`<p>В предложении не указан e-mail; �
 
 
 export interface TrafficSummary {
-  days: number; since: string; requests: number; retention_days: number;
+  days: number; since: string; requests: number; retention_days: number; period: string; first_day: string | null;
   categories: Record<string, number>; countries: Record<string, number>;
   cities: Record<string, number>; networks: Record<string, number>; persons: Record<string, number>;
   daily_unique_ips: Array<{ day: string; count: number }>;
@@ -232,26 +233,90 @@ export interface TrafficSummary {
 
 export function trafficPage(data: TrafficSummary | null): H {
   const box = (title: string, rows: Array<[string, number]>) => html`<section class="traffic-box"><h2>${title}</h2><div class="traffic-scroll" tabindex="0" role="region" aria-label=${title}>${rows.length ? html`<table><thead><tr><th>Название</th><th>Количество</th></tr></thead><tbody>${rows.map(([label, count]) => html`<tr><td>${label}</td><td>${count}</td></tr>`)}</tbody></table>` : html`<p class="muted">Пока нет данных.</p>`}</div></section>`;
-  const eventTable = (events: TrafficSummary['events']) => html`<table class="traffic-events"><thead><tr><th>Время (UTC)</th><th>IP</th><th>Полный адрес и параметры</th><th>Источник перехода</th><th>Клиент</th><th>Категория</th><th>Страна</th><th>Сеть</th></tr></thead><tbody>${events.map((event) => html`<tr><td>${event.at}</td><td>${event.ip || 'не определён'}</td><td>${event.url || '—'}</td><td>${event.referer || 'не передан'}</td><td>${event.agent || 'не передан'}</td><td>${event.category}</td><td>${event.country}</td><td>${event.network}</td></tr>`)}</tbody></table>`;
+  const eventTable = (events: TrafficSummary['events'], search = false) => html`<table class="traffic-events"><thead><tr><th>Время (UTC)</th><th>IP</th><th>Полный адрес и параметры</th>${search ? '' : html`<th>Источник перехода</th>`}<th>Клиент</th><th>${search ? 'Робот' : 'Категория'}</th><th>Страна</th><th>Сеть</th></tr></thead><tbody>${events.map((event) => html`<tr><td>${event.at}</td><td>${event.ip || 'не определён'}</td><td>${event.url || '—'}</td>${search ? '' : html`<td>${event.referer || 'не передан'}</td>`}<td>${event.agent || 'не передан'}</td><td>${search ? (event.category.startsWith('Google:') ? 'Google' : 'Яндекс') : event.category}</td><td>${event.country}</td><td>${event.network}</td></tr>`)}</tbody></table>`;
   if (!data) return page('Посещаемость', html`<h1>Посещаемость</h1><p class="msg err">Статистика временно недоступна. Проверьте состояние сервиса сбора.</p>`, { authed: true });
   return page('Посещаемость', html`<h1>Посещаемость</h1>
-<p>За последние ${data.days} дней, начиная с ${data.since}: <strong>${data.requests} запросов к публичным маршрутам сайта</strong>.</p>
-<p class="muted">Общие сводки включают все запросы, в том числе роботов. Один человек может использовать несколько IP; за одним IP могут находиться несколько человек. Число уникальных IP считается отдельно за каждый день. Форма, админка, CDN и ресурсы /_astro/ в эту статистику не входят. Данные хранятся до ${data.retention_days} дней; сбор приблизительный.</p>
+<form method="get" action="/admin/traffic" class="toolbar"><label for="period">Период сводки</label><select id="period" name="period">${[['30d', '30 дней'], ['3m', '3 месяца'], ['6m', '6 месяцев'], ['12m', '12 месяцев'], ['all', 'Всё время']].map(([value, label]) => html`<option value="${value}" ${value === data.period ? 'selected' : ''}>${label}</option>`)}</select><button>Показать</button></form>
+<p><strong>${data.requests} запросов к публичным маршрутам сайта</strong>${data.period === 'all' ? '' : html` с ${data.since}`}.</p><p class="muted">Доступные агрегаты начинаются ${data.first_day ?? 'после начала сбора'}. Данные, удалённые ранее по старому сроку хранения, восстановить нельзя.</p>
+<p class="muted">Общие сводки включают все запросы, в том числе роботов. Форма, админка, CDN и ресурсы /_astro/ в эту статистику не входят. Сводные данные хранятся без установленного срока; подробные записи и защищённые метки IP удаляются по отдельным срокам. Сбор приблизительный; в сводке выводятся до 1000 строк, отдельно учитываются не более 5000 разных адресов персон в сутки.</p>
 <h2>Остальные запросы за 7 дней</h2><p class="muted">Исключены подтверждённые поисковые роботы, известные автоматические клиенты и запросы, сработавшие на правило. Оставшиеся запросы не обязательно сделаны людьми: ботов нельзя определить со стопроцентной точностью.</p>
-<div class="traffic-grid">${box('Разные IP по дням без срабатываний', data.normal_daily.map((item) => [item.day, item.count]))}${box('Страны без срабатываний', Object.entries(data.normal_countries))}${box('Сети без срабатываний', Object.entries(data.normal_networks))}</div>
-<h2>Все запросы за 30 дней</h2><div class="traffic-grid">
-${box('Разные IP по дням', data.daily_unique_ips.map((item) => [item.day, item.count]))}
+<div class="traffic-grid">${box('Страны без срабатываний', Object.entries(data.normal_countries))}${box('Сети без срабатываний', Object.entries(data.normal_networks))}</div>
+<h2>Все запросы за выбранный период</h2><div class="traffic-grid">
 ${box('Категории клиентов', Object.entries(data.categories))}
 ${box('Страны', Object.entries(data.countries))}
 ${box('Города (приблизительно)', Object.entries(data.cities))}
 ${box('Сети', Object.entries(data.networks))}
 ${box('Запросы к адресам персон (включая отсутствующие)', Object.entries(data.persons))}
 </div>
-<section class="traffic-box" style="margin-top:1rem"><h2>Подтверждённые поисковые роботы</h2><p class="muted">Запросы подтверждённых роботов Google и Яндекса: ${data.search_total}.</p><div class="traffic-scroll" tabindex="0" role="region" aria-label="Поисковые роботы">${eventTable(data.search_events)}</div><p class="actions">${data.search_page > 1 ? html`<a class="btn" href="/admin/traffic?search_page=${data.search_page - 1}">← Новее</a>` : ''}<span>Страница ${data.search_page}</span>${data.search_page * 100 < data.search_total ? html`<a class="btn" href="/admin/traffic?search_page=${data.search_page + 1}">Старее →</a>` : ''}</p></section>
-<section class="traffic-box" style="margin-top:1rem"><h2>Боты и сканеры</h2><p class="muted">Здесь показаны известные автоматические клиенты и запросы, сработавшие на правило; не каждый адрес заблокирован. Более 10 запросов за 3 секунды или более 25 за 60 секунд: ограничение на 15 минут. Правило может сработать и на обычных посетителей с общим IP; подтверждённые поисковые роботы исключаются. Всего записей: ${data.bot_total}.</p><div class="traffic-scroll" tabindex="0" role="region" aria-label="Боты и сканеры">${eventTable(data.bot_events)}</div><p class="actions">${data.bot_page > 1 ? html`<a class="btn" href="/admin/traffic?bot_page=${data.bot_page - 1}">← Новее</a>` : ''}<span>Страница ${data.bot_page}</span>${data.bot_page * 100 < data.bot_total ? html`<a class="btn" href="/admin/traffic?bot_page=${data.bot_page + 1}">Старее →</a>` : ''}</p></section>
+<section class="traffic-box" style="margin-top:1rem"><h2>Подтверждённые поисковые роботы</h2><p class="muted">Запросы подтверждённых роботов Google и Яндекса за последние ${data.detail_days} дней: ${data.search_total}. Обозначение в таблице: Google или Яндекс; принадлежность проверена по DNS.</p><div class="traffic-scroll" tabindex="0" role="region" aria-label="Поисковые роботы">${eventTable(data.search_events, true)}</div><p class="actions">${data.search_page > 1 ? html`<a class="btn" href="/admin/traffic?period=${encodeURIComponent(data.period)}&search_page=${data.search_page - 1}">← Новее</a>` : ''}<span>Страница ${data.search_page}</span>${data.search_page * 100 < data.search_total ? html`<a class="btn" href="/admin/traffic?period=${encodeURIComponent(data.period)}&search_page=${data.search_page + 1}">Старее →</a>` : ''}</p></section>
+<section class="traffic-box" style="margin-top:1rem"><h2>Боты и сканеры</h2><p class="muted">Здесь показаны известные автоматические клиенты и запросы, сработавшие на правило; не каждый адрес заблокирован. Более 10 запросов за 3 секунды или более 25 за 60 секунд: ограничение на 15 минут. Правило может сработать и на обычных посетителей с общим IP; подтверждённые поисковые роботы исключаются. Всего записей: ${data.bot_total}.</p><div class="traffic-scroll" tabindex="0" role="region" aria-label="Боты и сканеры">${eventTable(data.bot_events)}</div><p class="actions">${data.bot_page > 1 ? html`<a class="btn" href="/admin/traffic?period=${encodeURIComponent(data.period)}&bot_page=${data.bot_page - 1}">← Новее</a>` : ''}<span>Страница ${data.bot_page}</span>${data.bot_page * 100 < data.bot_total ? html`<a class="btn" href="/admin/traffic?period=${encodeURIComponent(data.period)}&bot_page=${data.bot_page + 1}">Старее →</a>` : ''}</p></section>
 <section class="traffic-box" style="margin-top:1rem"><h2>Список блокировок</h2><div class="traffic-scroll" tabindex="0" role="region" aria-label="Список блокировок"><table><thead><tr><th>IP</th><th>С начала (UTC)</th><th>До (UTC)</th><th>Правило</th><th>Статус</th><th>Действие</th></tr></thead><tbody>${data.blocks.map((block) => html`<tr><td>${block.ip}</td><td>${block.started}</td><td>${block.expires}</td><td>${block.window === 60 ? '>25 за 60 с' : '>10 за 3 с'}</td><td>${block.active ? 'Активна' : 'Завершена'}</td><td>${block.active ? html`<form method="post" action="/admin/traffic/unblock"><input type="hidden" name="ip" value="${block.ip}"><button>Разблокировать</button></form>` : ''}</td></tr>`)}</tbody></table></div></section>
 <section class="traffic-box" style="margin-top:1rem"><h2>Остальные запросы</h2>
 <p class="muted">Последние ${data.detail_days} дней; не более ${data.detail_limit} подробных записей в сутки. Адреса и источники могут содержать персональные данные. Время указано в UTC. Строка источника может отсутствовать или быть сокращена браузером. Записи: ${data.event_total}.</p>
 <div class="traffic-scroll" tabindex="0" role="region" aria-label="Остальные запросы">${eventTable(data.events)}</div>
-<p class="actions">${data.event_page > 1 ? html`<a class="btn" href="/admin/traffic?page=${data.event_page - 1}">← Новее</a>` : ''}<span>Страница ${data.event_page}</span>${data.event_page * 100 < data.event_total ? html`<a class="btn" href="/admin/traffic?page=${data.event_page + 1}">Старее →</a>` : ''}</p></section>`, { authed: true });
+<p class="actions">${data.event_page > 1 ? html`<a class="btn" href="/admin/traffic?period=${encodeURIComponent(data.period)}&page=${data.event_page - 1}">← Новее</a>` : ''}<span>Страница ${data.event_page}</span>${data.event_page * 100 < data.event_total ? html`<a class="btn" href="/admin/traffic?period=${encodeURIComponent(data.period)}&page=${data.event_page + 1}">Старее →</a>` : ''}</p></section>`, { authed: true });
+}
+
+export function billingPage(smsConfigured: boolean, status?: string): H {
+  const messages: Record<string, string> = {
+    ok: 'SMS.ru принял тестовый запрос. Сообщение не отправлено, баланс не расходуется.',
+    invalid: 'Укажите российский мобильный номер.',
+    limit: 'Достигнут лимит тестовых запросов. Повторите позже.',
+    unconfigured: 'Ключ SMS.ru не настроен.',
+    error: 'SMS.ru отклонил запрос или недоступен. Проверьте настройки в личном кабинете.',
+  };
+  const message = status ? messages[status] : undefined;
+  return page('Оплата и сроки', html`<h1>Оплата и сроки размещения</h1>
+<p>Закрытый раздел для подготовки платных биографий. Доступен только администратору при включённой 2FA.</p>
+<h2>SMS.ru</h2><p>Ключ: ${smsConfigured ? 'задан' : 'не задан'}. Проверка выполняется в тестовом режиме SMS.ru и не подтверждает доставку сообщения.</p>
+${message ? html`<p class="msg ${status === 'ok' ? 'ok' : 'err'}">${message}</p>` : ''}
+<form method="post" action="/admin/billing/sms-test" style="max-width:24rem">
+<label for="phone">Российский мобильный номер для проверки</label><input id="phone" name="phone" type="text" autocomplete="off" required maxlength="30" placeholder="+7 999 123-45-67">
+<p><button ${smsConfigured ? '' : 'disabled'}>Проверить SMS.ru без отправки</button></p></form>
+<h2>Оплата и размещение</h2><p>Первый год — ${FIRST_YEAR_RUB} ₽, продление на год — ${RENEWAL_RUB} ₽. Срок начинается с публикации.</p>
+<p>Подготовлен только тестовый режим ЮKassa. Даты в учёте вводятся вручную и сами по себе не подтверждают оплату.</p>
+<p><a class="btn" href="/admin/billing/customers">Пользователи и карточки</a> <a class="btn" href="/admin/traffic">Статистика карточек</a></p>`, { authed: true });
+}
+
+export function customersPage(items: Customer[], phones: { id: number; phone: string }[] = []): H {
+  return page('Пользователи', html`<h1>Пользователи платных биографий</h1><p><a class="btn primary" href="/admin/billing/customers/new">Добавить пользователя</a></p>
+<p class="muted">Даты задаются вручную; наличие записи не подтверждает оплату. Сведения доступны только администратору.</p>
+<table><thead><tr><th>Имя</th><th>Карточка</th><th>Период</th></tr></thead><tbody>${items.map((s) => html`<tr><td><a href="/admin/billing/customers/${s.id}">${s.name}</a></td><td>${s.person_slug ? html`<a href="/admin/p/${s.person_slug}">${s.person_slug}</a>` : 'Не привязана'}</td><td>${s.period_start && s.period_end ? `${s.period_start} — ${s.period_end}` : 'Не указан'}</td></tr>`)}</tbody></table>
+<h2>Подтверждённые номера</h2><p class="muted">Регистрация не означает оплату. Чтобы привязать карточку, создайте или отредактируйте запись пользователя.</p>
+<table><thead><tr><th>Номер</th><th>Действие</th></tr></thead><tbody>${phones.map((p) => html`<tr><td>+${p.phone}</td><td><a href="/admin/billing/customers/new?phone=${encodeURIComponent(p.phone)}">Создать запись пользователя</a></td></tr>`)}</tbody></table>`, { authed: true });
+}
+
+export function customerPage(s?: Customer, prefilledPhone = ''): H {
+  return page('Пользователь', html`<p><a href="/admin/billing/customers">← Пользователи</a></p><h1>${s ? 'Редактировать пользователя' : 'Новый пользователь'}</h1>
+<form method="post" action="/admin/billing/customers/save" style="max-width:38rem">
+${s ? html`<input type="hidden" name="id" value="${s.id}">` : ''}
+<label for="name">Имя</label><input id="name" name="name" type="text" maxlength="200" required value="${s?.name ?? ''}">
+<label for="phone">Телефон</label><input id="phone" name="phone" type="text" maxlength="30" value="${s?.phone ?? prefilledPhone.slice(0, 30)}">
+<label for="personSlug">Адрес существующей карточки (slug)</label><input id="personSlug" name="personSlug" type="text" maxlength="120" value="${s?.person_slug ?? ''}">
+${s?.person_slug ? html`<p><a href="/admin/p/${s.person_slug}">Редактировать карточку персоны</a></p>` : ''}
+${s ? html`<p><a class="btn" href="/admin/billing/customers/${s.id}/payments">Тестовые платежи</a></p>` : ''}
+<label for="periodStart">Начало размещения</label><input id="periodStart" name="periodStart" type="date" value="${s?.period_start ?? ''}">
+<label for="periodEnd">Окончание размещения</label><input id="periodEnd" name="periodEnd" type="date" value="${s?.period_end ?? ''}"><p class="hint">Обе даты или ни одной. Даты не подтверждают оплату.</p>
+<label for="note">Примечание</label><textarea id="note" name="note" maxlength="1000">${s?.note ?? ''}</textarea>
+<p><button class="primary">Сохранить</button></p></form>`, { authed: true });
+}
+
+
+
+export function testPaymentsPage(customer: Customer, payments: TestPayment[], configured: boolean, firstRequestId: string, renewalRequestId: string, notice?: string): H {
+  const messages: Record<string, string> = {
+    ready: 'Тестовый платёж создан или ранее созданный платёж открыт.',
+    refreshed: 'Статус тестового платежа обновлён.',
+    unavailable: 'Не удалось проверить тестовый магазин или платёж. Повторите с той же попыткой; при неопределённом результате проверьте магазин.',
+    reconcile: 'Срок безопасного повтора истёк. Проверьте платёж в личном кабинете ЮKassa вручную.',
+  };
+  const statusLabels: Record<string, string> = { initiating: 'Создаётся', unknown: 'Результат неизвестен', pending: 'Ожидает оплаты', waiting_for_capture: 'Ожидает подтверждения', succeeded: 'Тестовый платёж завершён', canceled: 'Отменён' };
+  const create = (purpose: string, requestId: string, label: string) => html`<form method="post" action="/admin/billing/customers/${customer.id}/payments/create" class="inline"><input type="hidden" name="purpose" value="${purpose}"><input type="hidden" name="requestId" value="${requestId}"><button ${configured ? '' : 'disabled'}>${label}</button></form>`;
+  return page('Тестовые платежи', html`<p><a href="/admin/billing/customers/${customer.id}">← Клиент</a></p><h1>Тестовые платежи: ${customer.name}</h1>
+<p>Доступен только тестовый магазин ЮKassa. Принимаются только ключи с префиксом test_; ответ ЮKassa дополнительно проверяется на признак тестовой операции. Тестовые платежи не активируют размещение и не изменяют даты.</p>
+<p class="muted">Настройки тестового магазина: ${configured ? 'заданы; результат операции дополнительно проверяется' : 'не заданы или тестовый режим выключен'}.</p>
+${notice && messages[notice] ? html`<p class="msg ${notice === 'ready' || notice === 'refreshed' ? 'ok' : 'err'}">${messages[notice]}</p>` : ''}
+<div class="actions">${create('first', firstRequestId, `Тест: первый год — ${FIRST_YEAR_RUB} ₽`)} ${create('renewal', renewalRequestId, `Тест: продление — ${RENEWAL_RUB} ₽`)}</div>
+<p class="muted">Для проверки статуса используйте кнопку обновления. Переход на страницу после оплаты сам по себе не подтверждает платёж. Автоматические уведомления и реальные платежи пока не включены.</p>
+<div class="traffic-scroll" tabindex="0" role="region" aria-label="Тестовые платежи"><table><thead><tr><th>Номер</th><th>Назначение</th><th>Сумма</th><th>Статус</th><th>Действие</th></tr></thead><tbody>${payments.map((p) => html`<tr><td>${p.id}</td><td>${p.purpose === 'first' ? 'Первый год' : 'Продление'}</td><td>${p.amount_rub} ₽</td><td>${statusLabels[p.status] ?? 'Неизвестный статус'}</td><td><div class="actions">${p.confirmation_url ? html`<a class="btn" href="${p.confirmation_url}" target="_blank" rel="noopener noreferrer">Открыть тестовую оплату</a>` : ''}${p.provider_id ? html`<form method="post" action="/admin/billing/customers/${customer.id}/payments/${p.id}/refresh"><button>Обновить статус</button></form>` : (p.status === 'unknown' || p.status === 'initiating') ? html`<form method="post" action="/admin/billing/customers/${customer.id}/payments/create"><input type="hidden" name="purpose" value="${p.purpose}"><input type="hidden" name="requestId" value="${p.request_id}"><button ${configured ? '' : 'disabled'}>Повторить ту же попытку</button></form>` : ''}</div></td></tr>`)}</tbody></table></div>`, { authed: true });
 }

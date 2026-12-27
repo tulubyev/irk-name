@@ -23,7 +23,20 @@ test('contact section distinguishes missing, unrecorded and verified phone', asy
   assert.doesNotMatch(legacy, /Подтверждён по SMS/);
   const verified = String(await suggestionPage({ ...suggestion, senderPhone: '79991234567', senderPhoneVerified: true }));
   assert.match(verified, /Подтверждён по SMS/);
+  const paid = String(await suggestionPage({ ...suggestion, paidInterest: true }));
+  assert.match(paid, /интересует платная подготовка/i);
   const hostile = String(await suggestionPage(suggestion, [{ id: 'a', direction: 'in', status: 'received', createdAt: '2026-12-20T08:00:00Z', messageId: '', body: '<script>alert(1)</script>' }]));
   assert.doesNotMatch(hostile, /<script>alert\(1\)<\/script>/);
   assert.match(hostile, /&lt;script&gt;/);
+});
+
+
+test('paid interest is optional and preserved without implying payment', async () => {
+  const { validate } = await import('../src/suggestions');
+  const base = { personName: 'Имя', senderName: 'Автор', senderEmail: 'author@example.org', consent: 'on' };
+  const free = validate(base); assert.equal(free.ok, true);
+  if (free.ok) assert.equal(free.data.paidInterest, undefined);
+  const paid = validate({ ...base, paidInterest: 'on' }); assert.equal(paid.ok, true);
+  if (paid.ok) assert.equal(paid.data.paidInterest, true);
+  assert.equal(validate({ ...base, paidInterest: 'malicious' }).ok, false);
 });

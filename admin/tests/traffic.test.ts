@@ -42,14 +42,37 @@ test('unblock requires second factor and forwards only a valid IP', async () => 
   } finally { config.twoFactor.required = before; globalThis.fetch = originalFetch; }
 });
 
+test('selected aggregate period is passed through to the collector', async () => {
+  const before = config.twoFactor.required, originalFetch = globalThis.fetch;
+  config.twoFactor.required = true;
+  let requested = '';
+  globalThis.fetch = async (input) => {
+    requested = String(input);
+    return Response.json({ period: '12m', first_day: '2026-01-01', since: '2025-12-01', days: 365, requests: 2, retention_days: 30, categories: {}, countries: {}, cities: {}, networks: {}, persons: {}, daily_unique_ips: [], detail_days: 7, detail_limit: 50000, event_page: 1, event_total: 0, bot_total: 0, bot_page: 1, bot_events: [], search_total: 0, search_page: 1, search_events: [], normal_countries: {}, normal_networks: {}, normal_daily: [], blocks: [], events: [] });
+  };
+  try {
+    const response = await app.request('https://irk.name/admin/traffic?period=12m&bot_page=2', { headers: { cookie: `irkadmin=${createSession()}` } });
+    assert.equal(response.status, 200);
+    assert.equal(new URL(requested).searchParams.get('period'), '12m');
+    assert.equal(new URL(requested).searchParams.get('bot_page'), '2');
+  } finally { config.twoFactor.required = before; globalThis.fetch = originalFetch; }
+});
+
 test('statistics render bounded scroll areas and escape labels', async () => {
-  const html = String(await trafficPage({ days: 30, since: '2026-12-01', requests: 3, retention_days: 30,
-    categories: { '<script>': 3 }, countries: {}, cities: {}, networks: {}, persons: {}, daily_unique_ips: [], detail_days: 7, detail_limit: 50000, event_page: 1, event_total: 1, bot_total: 0, bot_page: 1, bot_events: [], search_total: 0, search_page: 1, search_events: [], normal_countries: {}, normal_networks: {}, normal_daily: [], blocks: [], events: [{ at: '2026-12-26', ip: '192.0.2.1', url: '/?x=<script>', referer: '<script>', agent: 'test', category: 'прочие', country: 'RU', network: 'test' }] }));
+  const html = String(await trafficPage({ days: 30, period: '3m', first_day: '2026-12-01', since: '2026-12-01', requests: 3, retention_days: 30,
+    categories: { '<script>': 3 }, countries: {}, cities: {}, networks: {}, persons: {}, daily_unique_ips: [], detail_days: 7, detail_limit: 50000, event_page: 1, event_total: 1, bot_total: 0, bot_page: 1, bot_events: [], search_total: 1, search_page: 1, search_events: [{ at: '2026-12-26', ip: '192.0.2.2', url: '/persona/name/', referer: 'https://secret.example/', agent: 'Googlebot', category: 'Google: подтверждён', country: 'RU', network: 'test' }], normal_countries: {}, normal_networks: {}, normal_daily: [], blocks: [], events: [{ at: '2026-12-26', ip: '192.0.2.1', url: '/?x=<script>', referer: '<script>', agent: 'test', category: 'прочие', country: 'RU', network: 'test' }] }));
   assert.match(html, /traffic-scroll/);
   assert.match(html, /max-height:17rem;overflow:auto/);
   assert.match(html, /&lt;script&gt;/);
   assert.doesNotMatch(html, /<script>/);
-  assert.match(html, /разные IP/i);
+  assert.doesNotMatch(html, /Разные IP по дням/i);
+  assert.match(html, /3 месяца/);
+  const section = html.split('<h2>Подтверждённые поисковые роботы</h2>')[1].split('</section>')[0];
+  assert.doesNotMatch(section, /Источник перехода/);
+  assert.match(section, /<th>Робот<\/th>/);
+  assert.match(section, /<td>Google<\/td>/);
+  assert.doesNotMatch(section, /secret\.example|Google: подтверждён/);
+  assert.match(html, /value="3m" selected/);
   assert.match(html, /Источник перехода/);
   assert.match(html, /Боты и сканеры/);
   assert.match(html, /Список блокировок/);

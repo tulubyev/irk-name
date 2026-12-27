@@ -18,7 +18,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/admin/dist/server.mjs /app/admin/dist/forms.mjs ./
 COPY admin/hash-password.mjs ./hash-password.mjs
 # Каталог предложений (том docker наследует владельца node при первом создании)
-RUN mkdir -p /data/suggestions /data/auth /data/suggestion-phone && chown node:node /data/suggestions /data/auth /data/suggestion-phone
+RUN mkdir -p /data/suggestions /data/auth /data/suggestion-phone /data/billing /data/registration && chown node:node /data/suggestions /data/auth /data/suggestion-phone /data/billing /data/registration
 ENV PORT=3000 NODE_ENV=production SUGGESTIONS_DIR=/data/suggestions
 USER node
 EXPOSE 3000
