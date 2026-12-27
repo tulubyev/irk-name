@@ -64,7 +64,7 @@ export async function checkBuiltSite(dir = 'dist') {
     if (page.indexable && !sitemap.has(page.canonical)) issues.push(`${relative(dir, page.path)}: отсутствует в sitemap`);
     if (!page.indexable && sitemap.has(page.canonical)) issues.push(`${relative(dir, page.path)}: noindex попал в sitemap`);
   }
-  for (const url of sitemap) if (/^https:\/\/irk\.name\/(admin(?:\/|$)|api\/|predlozhit\/spasibo\/)/.test(url)) issues.push(`Служебный URL в sitemap: ${url}`);
+  for (const url of sitemap) if (/^https:\/\/irk\.name\/(admin(?:\/|$)|api\/|registraciya\/|predlozhit\/spasibo\/)/.test(url)) issues.push(`Служебный URL в sitemap: ${url}`);
   return { pages: pages.length, sitemapUrls: sitemap.size, issues };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

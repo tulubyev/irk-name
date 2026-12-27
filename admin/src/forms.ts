@@ -3,6 +3,8 @@ import { serve } from '@hono/node-server';
 import { bodyLimit } from 'hono/body-limit';
 import { validate, save, purgeExpired } from './suggestions';
 import { suggestionPhone } from './suggestion-phone';
+import { registration } from './phone-registration';
+import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 
 // Приём предложений с публичной формы /predlozhit/. Без секретов и без доступа к GitHub:
 // только пишет файлы в том на сервере. IP-адреса используются лишь в памяти для ограничения частоты.
@@ -61,6 +63,43 @@ app.post('/phone/verify', bodyLimit({ maxSize: 2048 }), async (c) => {
   return c.json({ ok: true });
 });
 setInterval(() => { try { suggestionPhone()?.cleanup(); } catch { console.error('forms: очистка подтверждений недоступна'); } }, 3600_000).unref();
+const regCookie = 'irkphone';
+const regCookieOptions = { path: '/api/suggest/registration', httpOnly: true, secure: true, sameSite: 'Strict' as const, maxAge: 7 * 86400 };
+app.get('/registration/me', (c) => {
+  const service = registration();
+  if (!service) return c.json({ enabled: false }, 503);
+  const user = service.user(getCookie(c, regCookie) ?? '');
+  return c.json({ enabled: true, phone: user?.phone ?? null });
+});
+app.post('/registration/send', bodyLimit({ maxSize: 2048 }), async (c) => {
+  if (c.req.header('origin') !== ORIGIN) return c.json({ error: 'origin' }, 403);
+  const service = registration();
+  if (!service) return c.json({ error: 'disabled' }, 503);
+  const form = await c.req.parseBody();
+  if (form.consent !== 'yes' || typeof form.phone !== 'string') return c.json({ error: 'invalid' }, 400);
+  try { return c.json({ challenge: await service.request(form.phone, clientIp(c)) }); }
+  catch (e) {
+    const reason = e instanceof Error ? e.message : '';
+    return c.json({ error: reason === 'invalid' ? 'invalid' : reason === 'limit' ? 'limit' : 'unavailable' }, reason === 'invalid' ? 400 : reason === 'limit' ? 429 : 503);
+  }
+});
+app.post('/registration/verify', bodyLimit({ maxSize: 2048 }), async (c) => {
+  if (c.req.header('origin') !== ORIGIN) return c.json({ error: 'origin' }, 403);
+  const service = registration();
+  if (!service) return c.json({ error: 'disabled' }, 503);
+  const form = await c.req.parseBody();
+  const token = service.verify(typeof form.challenge === 'string' ? form.challenge : '', typeof form.code === 'string' ? form.code : '');
+  if (!token) return c.json({ error: 'invalid' }, 400);
+  setCookie(c, regCookie, token, regCookieOptions);
+  return c.json({ ok: true });
+});
+app.post('/registration/logout', (c) => {
+  if (c.req.header('origin') !== ORIGIN) return c.json({ error: 'origin' }, 403);
+  registration()?.logout(getCookie(c, regCookie) ?? '');
+  deleteCookie(c, regCookie, { path: regCookieOptions.path, secure: true, httpOnly: true, sameSite: 'Strict' });
+  return c.json({ ok: true });
+});
+setInterval(() => { try { registration()?.cleanup(); } catch { console.error('forms: очистка регистрации недоступна'); } }, 3600_000).unref();
 const back = (c: Context, code: string) => c.redirect(`${FORM_PAGE}?oshibka=${code}#forma`, 303);
 
 app.post(

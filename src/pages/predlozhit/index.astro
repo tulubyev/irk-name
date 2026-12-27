@@ -1,5 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
+const paidBioEnabled = import.meta.env.PUBLIC_PAID_BIO_ENABLED === 'true';
 ---
 <Base title="Предложить персону" description="Предложите человека, связанного с Иркутском или Иркутской областью, для справочника irk.name.">
   <article class="prose">
@@ -8,7 +9,9 @@ import Base from '../../layouts/Base.astro';
     <p>Предложение попадает к редакторам. Мы сверяем факты по источникам и, если всё подтверждается, добавляем запись на сайт. О наших современниках публикуем только публичные, общеизвестные биографические факты.</p>
   </article>
 
+  {paidBioEnabled && <article class="prose"><h2>Платная подготовка биографии</h2><p>Первый год — 5 000 ₽, продление — 3 000 ₽ в год. Редакция сначала рассматривает предложение и проверяет источники; отправка формы не означает оплату или публикацию. Условия согласовываются отдельно.</p><p>Средства планируется направлять на поддержание сайта и другие благотворительные проекты.</p></article>}
   <form class="suggest-form" id="forma" method="post" action="/api/suggest/">
+    {paidBioEnabled && <label class="consent"><input type="checkbox" name="paidInterest" /> <span>Меня интересует платная подготовка и размещение биографии</span></label>}
     <p class="form-error" id="form-error" role="alert" hidden></p>
 
     <fieldset>
