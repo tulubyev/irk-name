@@ -207,7 +207,7 @@ app.get('/traffic', async (c) => {
     if (!response.ok) throw new Error('unavailable');
     const data = await response.json() as TrafficSummary;
     let slugs: Set<string> | null = null;
-    try { slugs = new Set((await store.list()).map((entry) => entry.slug)); } catch { /* Не объявляем записи отсутствующими при ошибке хранилища. */ }
+    try { slugs = new Set((await store.list(AbortSignal.timeout(2500))).map((entry) => entry.slug)); } catch { /* Не объявляем записи отсутствующими при ошибке хранилища. */ }
     return c.html(trafficPage(data, slugs));
   } catch {
     return c.html(trafficPage(null), 503);
@@ -219,7 +219,7 @@ app.get('/traffic/research', async (c) => {
   const slug = c.req.query('slug') ?? '';
   if (!/^[a-z0-9-]{1,120}$/.test(slug)) return c.text('Некорректный адрес карточки.', 400);
   try {
-    if ((await store.list()).some((entry) => entry.slug === slug)) return c.text('Такая запись уже есть в базе.', 409);
+    if ((await store.list(AbortSignal.timeout(2500))).some((entry) => entry.slug === slug)) return c.text('Такая запись уже есть в базе.', 409);
   } catch { return c.text('Не удалось проверить наличие записи. Попробуйте позже.', 503); }
   return c.html(trafficResearchPage(slug));
 });
