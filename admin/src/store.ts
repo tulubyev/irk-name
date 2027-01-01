@@ -72,7 +72,8 @@ class GitHubStore implements Store {
   async list() {
     const res = await this.req(`/git/trees/${encodeURIComponent(config.github.branch)}?recursive=1`);
     if (!res.ok) throw new Error(`GitHub: не удалось получить список файлов (${res.status})`);
-    const { tree } = (await res.json()) as { tree: { path: string; sha: string; type: string }[] };
+    const { tree, truncated } = (await res.json()) as { tree: { path: string; sha: string; type: string }[]; truncated?: boolean };
+    if (truncated || !Array.isArray(tree)) throw new Error('GitHub: список файлов неполный');
     const prefix = `${PERSONS_DIR}/`;
     return tree
       .filter((t) => t.type === 'blob' && t.path.startsWith(prefix) && t.path.endsWith('.md') && !t.path.slice(prefix.length).includes('/'))
