@@ -18,7 +18,7 @@ export class ConflictError extends Error {
 }
 
 export interface Store {
-  list(): Promise<FileRef[]>;
+  list(signal?: AbortSignal): Promise<FileRef[]>;
   get(slug: string): Promise<FileData | null>;
   /** sha = null — создать новый файл (ошибка, если уже существует). */
   put(slug: string, content: string, sha: string | null, message: string): Promise<string>;
@@ -69,10 +69,11 @@ class GitHubStore implements Store {
     });
     return res;
   }
-  async list() {
-    const res = await this.req(`/git/trees/${encodeURIComponent(config.github.branch)}?recursive=1`);
+  async list(signal?: AbortSignal) {
+    const res = await this.req(`/git/trees/${encodeURIComponent(config.github.branch)}?recursive=1`, { signal });
     if (!res.ok) throw new Error(`GitHub: не удалось получить список файлов (${res.status})`);
-    const { tree } = (await res.json()) as { tree: { path: string; sha: string; type: string }[] };
+    const { tree, truncated } = (await res.json()) as { tree: { path: string; sha: string; type: string }[]; truncated?: boolean };
+    if (truncated || !Array.isArray(tree)) throw new Error('GitHub: список файлов неполный');
     const prefix = `${PERSONS_DIR}/`;
     return tree
       .filter((t) => t.type === 'blob' && t.path.startsWith(prefix) && t.path.endsWith('.md') && !t.path.slice(prefix.length).includes('/'))

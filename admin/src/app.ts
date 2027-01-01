@@ -7,7 +7,7 @@ import { verifyPassword, createSession, verifySession, SESSION_COOKIE, isLocked,
 import { store, ConflictError } from './store';
 import { schema, parse, serialize, fromForm, issuesToText, newUploadsFromForm, arrangeImages, SLUG_RE, type ImgRow } from './person';
 import { media, processImage, type ProcessedImage } from './media';
-import { loginPage, listPage, editPage, inboxPage, suggestionPage, trafficPage, billingPage, customersPage, customerPage, testPaymentsPage, type TrafficSummary, type Row } from './views';
+import { loginPage, listPage, editPage, inboxPage, suggestionPage, trafficPage, trafficResearchPage, billingPage, customersPage, customerPage, testPaymentsPage, type TrafficSummary, type Row } from './views';
 import * as suggestions from './suggestions';
 import { PASSWORD_TOGGLE_CSP } from './password-toggle';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
@@ -92,6 +92,7 @@ app.use('/', requireAuth);
 app.use('/new', requireAuth);
 app.use('/traffic', requireAuth);
 app.use('/traffic/unblock', requireAuth);
+app.use('/traffic/research', requireAuth);
 app.use('/billing', requireAuth);
 app.use('/billing/*', requireAuth);
 app.use('/billing', async (c, next) => { if (!config.twoFactor.required) return c.text('Раздел доступен только при включённой 2FA.', 403); await next(); });
@@ -205,10 +206,22 @@ app.get('/traffic', async (c) => {
     const response = await fetch(`http://traffic:8089/summary?${params}`, { signal: AbortSignal.timeout(2500) });
     if (!response.ok) throw new Error('unavailable');
     const data = await response.json() as TrafficSummary;
-    return c.html(trafficPage(data));
+    let slugs: Set<string> | null = null;
+    try { slugs = new Set((await store.list(AbortSignal.timeout(2500))).map((entry) => entry.slug)); } catch { /* Не объявляем записи отсутствующими при ошибке хранилища. */ }
+    return c.html(trafficPage(data, slugs));
   } catch {
     return c.html(trafficPage(null), 503);
   }
+});
+
+app.get('/traffic/research', async (c) => {
+  if (!config.twoFactor.required) return c.text('Требуется двухфакторная защита.', 403);
+  const slug = c.req.query('slug') ?? '';
+  if (!/^[a-z0-9-]{1,120}$/.test(slug)) return c.text('Некорректный адрес карточки.', 400);
+  try {
+    if ((await store.list(AbortSignal.timeout(2500))).some((entry) => entry.slug === slug)) return c.text('Такая запись уже есть в базе.', 409);
+  } catch { return c.text('Не удалось проверить наличие записи. Попробуйте позже.', 503); }
+  return c.html(trafficResearchPage(slug));
 });
 
 app.post('/traffic/unblock', bodyLimit({ maxSize: 1024, onError: (c) => c.text('Слишком большой запрос', 413) }), async (c) => {

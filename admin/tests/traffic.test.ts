@@ -79,3 +79,44 @@ test('statistics render bounded scroll areas and escape labels', async () => {
   assert.match(html, /192\.0\.2\.1/);
   assert.doesNotMatch(html, /<script>/);
 });
+
+test('person addresses are split by exact current catalog membership', async () => {
+  const data = { days: 30, period: '30d', first_day: null, since: '2026-01-01', requests: 4, retention_days: 30,
+    categories: {}, countries: {}, cities: {}, networks: {}, persons: { 'known-person': 3, 'missing-person': 1 }, daily_unique_ips: [], detail_days: 7, detail_limit: 10, event_page: 1, event_total: 0, bot_total: 0, bot_page: 1, bot_events: [], search_total: 0, search_page: 1, search_events: [], normal_countries: {}, normal_networks: {}, normal_daily: [], blocks: [], events: [] };
+  const html = String(await trafficPage(data, new Set(['known-person'])));
+  const known = html.split('<h2>Есть в базе</h2>')[1].split('</section>')[0];
+  const missing = html.split('<h2>Нет в базе</h2>')[1].split('</section>')[0];
+  assert.match(known, /known-person/);
+  assert.match(html, /aria-label="Есть в базе"/);
+  assert.match(html, /aria-label="Нет в базе"/);
+  assert.doesNotMatch(known, /missing-person/);
+  assert.match(missing, /missing-person/);
+  assert.doesNotMatch(missing, /known-person/);
+  assert.match(missing, /\/admin\/traffic\/research\?slug=missing-person/);
+  const unavailable = String(await trafficPage(data, null));
+  assert.match(unavailable, /разделение временно недоступно/);
+  assert.doesNotMatch(unavailable, /<h2>Нет в базе<\/h2>/);
+});
+
+test('research prompt requires login and 2FA and checks catalog membership', async () => {
+  const { store } = await import('../src/store');
+  const before = config.twoFactor.required, original = store.list;
+  const headers = () => ({ cookie: `irkadmin=${createSession()}` });
+  try {
+    assert.equal((await app.request('https://irk.name/admin/traffic/research?slug=missing-person')).status, 302);
+    config.twoFactor.required = false;
+    assert.equal((await app.request('https://irk.name/admin/traffic/research?slug=missing-person', { headers: headers() })).status, 403);
+    config.twoFactor.required = true;
+    store.list = async () => [{ slug: 'known-person', sha: '123' }];
+    assert.equal((await app.request('https://irk.name/admin/traffic/research?slug=known-person', { headers: headers() })).status, 409);
+    const response = await app.request('https://irk.name/admin/traffic/research?slug=missing-person', { headers: headers() });
+    assert.equal(response.status, 200);
+    const text = await response.text();
+    assert.match(text, /missing-person/);
+    assert.match(text, /Ничего не публикуй автоматически/);
+    assert.doesNotMatch(text, /192\.0\.2\.1/);
+    assert.equal((await app.request('https://irk.name/admin/traffic/research?slug=%3Cscript%3E', { headers: headers() })).status, 400);
+    store.list = async (signal) => { assert.ok(signal instanceof AbortSignal); throw new Error('unavailable'); };
+    assert.equal((await app.request('https://irk.name/admin/traffic/research?slug=missing-person', { headers: headers() })).status, 503);
+  } finally { config.twoFactor.required = before; store.list = original; }
+});
