@@ -30,7 +30,15 @@ test('form accepts only a verified, matching and unused phone proof', async () =
     assert.equal((await post('/api/suggest/phone/send', { phone: '79991234567' })).status, 400);
     const sent = await post('/api/suggest/phone/send', { phone: '79991234567', consent: 'yes' });
     assert.equal(sent.status, 200);
-    const { challenge } = await sent.json() as { challenge: string };
+    const first = (await sent.json() as { challenge: string }).challenge;
+    let challenge = first;
+    for (let i = 0; i < 4; i++) {
+      const again = await post('/api/suggest/phone/send', { phone: '79991234567', consent: 'yes' });
+      assert.equal(again.status, 200);
+      challenge = (await again.json() as { challenge: string }).challenge;
+    }
+    assert.equal((await post('/api/suggest/phone/send', { phone: '79991234567', consent: 'yes' })).status, 429);
+    assert.equal((await post('/api/suggest/phone/verify', { challenge: first, code })).status, 400);
     const form = { personName: 'Фамилия Имя Отчество', senderName: 'Отправитель', senderEmail: 'reader@example.org', consent: 'on', senderPhone: '79991234567', phoneChallenge: challenge };
     assert.match((await post('/api/suggest/', form)).headers.get('location')!, /oshibka=phone/);
     assert.equal((await post('/api/suggest/phone/verify', { challenge, code })).status, 200);

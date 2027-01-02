@@ -6,6 +6,7 @@ import { normalizeRussianPhone, sendSmsCode } from './sms-ru';
 import { LEGAL_DATE } from '../../src/lib/operator';
 
 const CODE_TTL = 5 * 60_000;
+const SEND_WINDOW = 5 * 60_000;
 const SESSION_TTL = 7 * 86400_000;
 const WINDOW = 86400_000;
 type Sender = (phone: string, code: string, ip: string) => Promise<void>;
@@ -46,9 +47,8 @@ export class PhoneRegistration {
       this.db.prepare('DELETE FROM sessions WHERE expires < ?').run(now);
       const count = (sql: string, ...args: (string | number)[]) => Number(this.db.prepare(sql).get(...args)?.n ?? 0);
       if (count('SELECT COUNT(*) AS n FROM attempts') >= 100 ||
-          count('SELECT COUNT(*) AS n FROM attempts WHERE phone_tag=?', phoneTag) >= 3 ||
-          count('SELECT COUNT(*) AS n FROM attempts WHERE ip_tag=? AND created>?', ipTag, now - 3600_000) >= 10 ||
-          count('SELECT COUNT(*) AS n FROM attempts WHERE phone_tag=? AND created>?', phoneTag, now - 60_000) > 0) throw new Error('limit');
+          count('SELECT COUNT(*) AS n FROM attempts WHERE phone_tag=? AND created>?', phoneTag, now - SEND_WINDOW) >= 5 ||
+          count('SELECT COUNT(*) AS n FROM attempts WHERE ip_tag=? AND created>?', ipTag, now - SEND_WINDOW) >= 20) throw new Error('limit');
       this.db.prepare('INSERT INTO attempts VALUES (?,?,?)').run(phoneTag, ipTag, now);
       this.db.prepare('DELETE FROM challenges WHERE phone=?').run(phone);
       this.db.prepare('INSERT INTO challenges (id,phone,code_hash,expires,consent_policy) VALUES (?,?,?,?,?)').run(id, phone, this.tag(`code:${id}:${code}`), now + CODE_TTL, `/personalnye-dannye/, редакция от ${LEGAL_DATE}`);

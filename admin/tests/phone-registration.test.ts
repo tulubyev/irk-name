@@ -13,7 +13,6 @@ test('phone registration issues one-time codes, persists users and limits attemp
   try {
     const challenge = await service.request('+7 999 123-45-67', '192.0.2.1');
     assert.match(sent, /^\d{6}$/);
-    await assert.rejects(service.request('79991234567', '192.0.2.1'), /limit/);
     assert.equal(service.verify(challenge, sent === '123456' ? '123457' : '123456'), null);
     const token = service.verify(challenge, sent);
     assert.ok(token);
@@ -30,7 +29,7 @@ test('phone registration issues one-time codes, persists users and limits attemp
     const third = await service.request('79991234567', '192.0.2.1');
     time += 5 * 60_000;
     assert.equal(service.verify(third, sent), null);
-    await assert.rejects(service.request('79991234567', '192.0.2.1'), /limit/);
+    assert.ok(await service.request('79991234567', '192.0.2.1'));
   } finally { service.close(); rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -38,7 +37,7 @@ test('delivery failure invalidates the challenge and still consumes quota', asyn
   const dir = mkdtempSync(join(tmpdir(), 'irk-phone-fail-'));
   const service = new PhoneRegistration(dir, 'b'.repeat(48), async () => { throw new Error('provider failed'); });
   try {
-    await assert.rejects(service.request('79991234567', '192.0.2.2'), /unavailable/);
+    for (let i = 0; i < 5; i++) await assert.rejects(service.request('79991234567', '192.0.2.2'), /unavailable/);
     await assert.rejects(service.request('79991234567', '192.0.2.2'), /limit/);
   } finally { service.close(); rmSync(dir, { recursive: true, force: true }); }
 });
