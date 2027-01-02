@@ -2,7 +2,7 @@
 import Base from '../../layouts/Base.astro';
 const paidBioEnabled = import.meta.env.PUBLIC_PAID_BIO_ENABLED === 'true';
 ---
-<Base title="Предложить персону" description="Предложите человека, связанного с Иркутском или Иркутской областью, для справочника irk.name.">
+<Base title="Предложить персону" description="Предложите человека, связанного с Иркутском или Иркутской областью, для справочника irk.name." disableAnalytics={true}>
   <article class="prose">
     <h1>Предложить персону</h1>
     <p class="lead">Знаете земляка, о котором стоит рассказать? Учёного, врача, музыканта, строителя, священника, военного — или просто интересного человека с необычной судьбой из любого района области.</p>
