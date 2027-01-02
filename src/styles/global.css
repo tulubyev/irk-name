@@ -263,6 +263,10 @@ p.muted { color: var(--muted); font-family: var(--font-text); font-size: 0.85rem
 .suggest-form textarea { resize: vertical; }
 .suggest-form .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
 .suggest-form .phone-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5.5rem, 7rem); gap: 0 1rem; }
+.suggest-form .phone-input-wrap { position: relative; }
+.suggest-form .phone-input-wrap input { padding-right: 2.5rem; }
+.suggest-form .phone-verified-mark { position: absolute; right: .7rem; top: 50%; transform: translateY(-50%); display: flex; width: 1.15rem; height: 1.15rem; color: var(--ok-text); pointer-events: none; }
+.suggest-form .phone-verified-mark svg { width: 100%; height: 100%; }
 .suggest-form .phone-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
 .suggest-form .phone-actions button { font: inherit; font-size: 0.85rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 0.45rem; padding: 0.4rem 0.7rem; cursor: pointer; }
 .suggest-form .phone-actions button:hover { border-color: var(--accent); }

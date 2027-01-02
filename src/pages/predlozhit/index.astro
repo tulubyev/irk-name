@@ -62,7 +62,10 @@ const paidBioEnabled = import.meta.env.PUBLIC_PAID_BIO_ENABLED === 'true';
       <div class="phone-row">
         <div>
           <label for="senderPhone">Телефон <span class="hint">— по желанию</span></label>
-          <input id="senderPhone" name="senderPhone" type="tel" maxlength="30" autocomplete="tel" placeholder="+7 900 000-00-00" aria-describedby="phone-hint phone-status" />
+          <div class="phone-input-wrap">
+            <input id="senderPhone" name="senderPhone" type="tel" maxlength="30" autocomplete="tel" placeholder="+7 900 000-00-00" aria-describedby="phone-hint phone-status" />
+            <span id="phone-verified" class="phone-verified-mark" hidden aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="11" fill="currentColor" /><path d="m7 12 3.2 3.2L17.5 8" fill="none" stroke="var(--surface)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+          </div>
         </div>
         <div>
           <label for="phone-code">Код из SMS</label>
@@ -122,11 +125,15 @@ const paidBioEnabled = import.meta.env.PUBLIC_PAID_BIO_ENABLED === 'true';
       var verify = document.getElementById('phone-verify');
       var proof = document.getElementById('phone-challenge');
       var status = document.getElementById('phone-status');
+      var verifiedMark = document.getElementById('phone-verified');
+      var verifiedUntil = 0, verifiedTimer = null;
       var pending = '';
       var busy = false;
       send.hidden = false;
       function resetPhone() {
         pending = ''; proof.value = ''; otp.value = ''; otp.disabled = true;
+        if (verifiedTimer !== null) clearTimeout(verifiedTimer);
+        verifiedTimer = null; verifiedUntil = 0; verifiedMark.hidden = true;
         verify.hidden = true; status.textContent = '';
       }
       phone.addEventListener('input', resetPhone);
@@ -159,11 +166,20 @@ const paidBioEnabled = import.meta.env.PUBLIC_PAID_BIO_ENABLED === 'true';
           await post('verify', { challenge: challenge, code: otp.value });
           if (pending !== challenge) return;
           proof.value = challenge; otp.value = ''; otp.disabled = true; verify.hidden = true;
+          verifiedMark.hidden = false;
+          verifiedUntil = Date.now() + 29 * 60_000 + 55_000;
+          verifiedTimer = setTimeout(expirePhone, 29 * 60_000 + 55_000);
           status.textContent = 'Номер подтверждён. Отправьте предложение в течение 30 минут.';
         } catch { status.textContent = 'Неверный или просроченный код. Проверьте код или запросите новый.'; }
         finally { busy = false; verify.disabled = false; }
       });
+      function expirePhone() {
+        if (!proof.value || Date.now() < verifiedUntil) return;
+        resetPhone(); status.textContent = 'Подтверждение нужно обновить. Запросите новый код.';
+      }
+      document.addEventListener('visibilitychange', expirePhone);
       form.addEventListener('submit', function (event) {
+        expirePhone();
         if (phone.value.trim() && !proof.value) {
           event.preventDefault(); status.textContent = 'Подтвердите номер по SMS или оставьте поле телефона пустым.'; phone.focus();
         }
