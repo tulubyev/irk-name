@@ -37,7 +37,7 @@ test('verified mark follows the confirmed number, retries and expiry', async () 
   await send.listeners.click();
   assert.equal(mark.hidden, true, 'requesting another code clears the mark');
   otp.value = '123456'; await verify.listeners.click();
-  now += 29 * 60_000 + 55_000; timer();
+  now += 30 * 60_000; timer();
   assert.equal(mark.hidden, true);
   assert.equal(proof.value, '');
   let prevented = false;

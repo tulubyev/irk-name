@@ -161,14 +161,14 @@ const paidBioEnabled = import.meta.env.PUBLIC_PAID_BIO_ENABLED === 'true';
       verify.addEventListener('click', async function () {
         if (busy || !pending) return;
         if (!/^\d{6}$/.test(otp.value)) { status.textContent = 'Введите шестизначный код из SMS.'; return; }
-        var challenge = pending; busy = true; verify.disabled = true;
+        var challenge = pending, verificationStartedAt = Date.now(); busy = true; verify.disabled = true;
         try {
           await post('verify', { challenge: challenge, code: otp.value });
           if (pending !== challenge) return;
           proof.value = challenge; otp.value = ''; otp.disabled = true; verify.hidden = true;
           verifiedMark.hidden = false;
-          verifiedUntil = Date.now() + 29 * 60_000 + 55_000;
-          verifiedTimer = setTimeout(expirePhone, 29 * 60_000 + 55_000);
+          verifiedUntil = verificationStartedAt + 30 * 60_000;
+          verifiedTimer = setTimeout(expirePhone, Math.max(0, verifiedUntil - Date.now()));
           status.textContent = 'Номер подтверждён. Отправьте предложение в течение 30 минут.';
         } catch { status.textContent = 'Неверный или просроченный код. Проверьте код или запросите новый.'; }
         finally { busy = false; verify.disabled = false; }
