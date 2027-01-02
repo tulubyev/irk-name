@@ -1,0 +1,43 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getPersons, SITE, type Person } from '../../lib/persons';
+import { biographies, breadcrumbLd } from '../../lib/seo';
+
+const persons = await getPersons();
+const groups = new Map<string, Person[]>();
+for (const person of persons) {
+  const letter = person.data.name.trim().charAt(0).toLocaleUpperCase('ru-RU');
+  const group = groups.get(letter) ?? [];
+  group.push(person);
+  groups.set(letter, group);
+}
+const letters = [...groups.keys()].sort((a, b) => a.localeCompare(b, 'ru'));
+const description = `Алфавитный указатель: ${biographies(persons.length)} людей, связанных с Иркутском и Иркутской областью. Имена, годы жизни и ссылки на биографии.`;
+const jsonLd = breadcrumbLd([
+  { name: 'Главная', url: `${SITE}/` },
+  { name: 'Алфавитный указатель', url: `${SITE}/imena/` },
+]);
+---
+<Base title="Имена по алфавиту" description={description} jsonLd={jsonLd}>
+  <nav class="breadcrumbs" aria-label="Навигация"><a href="/">Главная</a> › Имена по алфавиту</nav>
+  <h1>Имена по алфавиту</h1>
+  <p class="lead">Люди, связанные с Иркутском и Иркутской областью. Имена упорядочены так, как указаны в карточках.</p>
+  <p>Всего: {biographies(persons.length)}. Также можно выбрать <a href="/mesto/">город или район</a>, <a href="/sfera/">сферу деятельности</a> и <a href="/epoha/">время</a>.</p>
+  <nav class="alphabet" aria-label="Буквы указателя">
+    {letters.map((letter) => <a href={`#letter-${letter}`}>{letter}</a>)}
+  </nav>
+  {letters.map((letter) => (
+    <section aria-labelledby={`heading-${letter}`} id={`letter-${letter}`}>
+      <h2 id={`heading-${letter}`}>{letter}</h2>
+      <ul class="names">
+        {groups.get(letter)?.map((person) => <li><a href={`/persona/${person.id}/`}>{person.data.name}</a></li>)}
+      </ul>
+    </section>
+  ))}
+</Base>
+<style>
+  .alphabet { display: flex; flex-wrap: wrap; gap: .4rem .8rem; margin-block: 1.5rem; }
+  .alphabet a { font-weight: 600; }
+  .names { columns: 2 19rem; padding-left: 1.4rem; }
+  .names li { break-inside: avoid; margin-block: .2rem; }
+</style>

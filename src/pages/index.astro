@@ -67,6 +67,8 @@ const jsonLd = siteLd(description);
     <button type="button" id="reset" class="dd-reset" hidden>Сбросить все фильтры</button>
   </div>
 
+  <nav class="empty" aria-label="Разделы каталога"><a href="/imena/">Имена по алфавиту</a> · <a href="/mesto/">Города и районы</a> · <a href="/sfera/">Занятия</a> · <a href="/epoha/">Времена</a></nav>
+
   <p id="count" class="empty" aria-live="polite">Всего записей: {persons.length}</p>
   <script type="application/json" id="filter-labels" set:html={JSON.stringify(labels)} />
   <ul class="cards" id="list">
