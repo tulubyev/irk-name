@@ -52,7 +52,7 @@ import Base from '../../layouts/Base.astro';
       }
       phoneForm.addEventListener('submit', async (event) => {
         event.preventDefault(); const button = phoneForm.querySelector('button'); button.disabled = true;
-        try { const data = await post('send', { phone: phoneForm.elements.phone.value, consent: 'yes' }); challenge = data.challenge; codeForm.hidden = false; show('Код отправлен. Введите его ниже.'); }
+        try { const data = await post('send', { phone: phoneForm.elements.phone.value, consent: 'yes' }); challenge = data.challenge; codeForm.hidden = false; show('Код отправлен. Он действует 5 минут; при повторной отправке используйте последний код.'); }
         catch (e) { error(e); } finally { button.disabled = false; }
       });
       codeForm.addEventListener('submit', async (event) => {

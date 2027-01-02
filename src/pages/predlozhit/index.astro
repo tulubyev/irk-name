@@ -146,7 +146,7 @@ const paidBioEnabled = import.meta.env.PUBLIC_PAID_BIO_ENABLED === 'true';
           var data = await post('send', { phone: number, consent: 'yes' });
           if (phone.value.trim() !== number) return;
           pending = data.challenge; verify.hidden = false; otp.disabled = false;
-          status.textContent = 'Код отправлен. Он действует 5 минут.'; otp.focus();
+          status.textContent = 'Код отправлен. Он действует 5 минут; при повторной отправке используйте последний код.'; otp.focus();
         } catch (e) {
           status.textContent = e.message === 'invalid' ? 'Проверьте номер телефона.' : e.message === 'limit' ? 'Слишком много запросов. Попробуйте позже.' : 'Не удалось отправить SMS. Попробуйте позже или оставьте телефон пустым.';
         } finally { busy = false; send.disabled = false; }
